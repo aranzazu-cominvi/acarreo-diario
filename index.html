@@ -384,7 +384,7 @@ function parseWorkbook(buf, fileName){
     material:col(["material"],30), mov:col(["tipo de movimiento"],32),
     carga:col(["carga media","carga"],33,true), pesaje:col(["pesaje en tolva"],35,true),
     ciclo:col(["tipo de ciclo"],50), fIni:col(["fecha de inicio"],8), hIni:col(["hora de inicio"],9),
-    fFin:col(["fecha final"],10), subOri:col(["suborigen","sub origen","sub-origen"],col(["origen"],26)+1), subDes:col(["subdestino","sub destino","sub-destino"],col(["destino"],28)+1), fprod:col(["fecha de produccion"],16), grupo:col(["grupo de operadores"],21), hFin:col(["hora de finalizacion"],11), tciclo:col(["tiempo de ciclo"],38,true), id:col(["id ciclo"],59)
+    fFin:col(["fecha final"],10), subOri:col(["suborigen","sub origen","sub-origen"],col(["origen"],26)+1), subDes:col(["subdestino","sub destino","sub-destino"],col(["destino"],28)+1), fprod:col(["fecha de produccion"],16), grupo:col(["grupo de operadores"],21), hFin:col(["hora de finalizacion"],11), tciclo:col(["tiempo de ciclo"],38,true), id:col(["id ciclo"],59), oper:col(["operador","nombre del operador","nombre operador"],20)
   };
   const recs=[]; let total=0;
   for(let i=h+1;i<rows.length;i++){
@@ -397,7 +397,7 @@ function parseWorkbook(buf, fileName){
       subOrigen:g("subOri")==null?"":String(g("subOri")).trim(), subDestino:g("subDes")==null?"":String(g("subDes")).trim(),
       materialRaw:g("material"), material:cleanMat(g("material")), mov:g("mov")==null?"":String(g("mov")).trim(),
       carga:toNum(g("carga")), pesaje:toNum(g("pesaje")), ciclo:g("ciclo")==null?"":String(g("ciclo")).trim(),
-      ini:toMs(g("fIni"),g("hIni")), fin:toMs(g("fFin"),g("hFin")), tciclo:toNum(g("tciclo")), id:g("id")
+      ini:toMs(g("fIni"),g("hIni")), fin:toMs(g("fFin"),g("hFin")), tciclo:toNum(g("tciclo")), id:g("id"), operador:g("oper")==null?"":String(g("oper")).trim()
     });
   }
   if(!recs.length) throw new Error("La hoja no tiene filas de datos debajo de los encabezados.");
@@ -406,14 +406,14 @@ function parseWorkbook(buf, fileName){
 }
 const msIso = ms => { if(ms==null) return null; const d=new Date(ms); return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`; };
 const s0 = v => v==null?"":String(v).trim();
-function toRow(r){ return [s0(r.turnoRaw),r.camion,r.origen,r.destino,s0(r.materialRaw),r.carga,r.pesaje,r.ciclo,r.mov,msIso(r.ini),msIso(r.fin),r.tciclo,r.id==null||r.id===""?null:r.id,r.src||"",r.fprod instanceof Date?ddmmyyyy(r.fprod):(typeof r.fprod==="number"?(()=>{const p=XLSX.SSF.parse_date_code(r.fprod);return p?`${pad(p.d)}/${pad(p.m)}/${p.y}`:"";})():s0(r.fprod)),r.grupo||"",r.row??null,r.subOrigen||"",r.subDestino||""]; }
+function toRow(r){ return [s0(r.turnoRaw),r.camion,r.origen,r.destino,s0(r.materialRaw),r.carga,r.pesaje,r.ciclo,r.mov,msIso(r.ini),msIso(r.fin),r.tciclo,r.id==null||r.id===""?null:r.id,r.src||"",r.fprod instanceof Date?ddmmyyyy(r.fprod):(typeof r.fprod==="number"?(()=>{const p=XLSX.SSF.parse_date_code(r.fprod);return p?`${pad(p.d)}/${pad(p.m)}/${p.y}`:"";})():s0(r.fprod)),r.grupo||"",r.row??null,r.subOrigen||"",r.subDestino||"",r.operador||""]; }
 function fromRow(a){ return {turnoRaw:a[0],turno:turnoN(a[0]),camion:a[1]||"",origen:a[2]||"",destino:a[3]||"",materialRaw:a[4],material:cleanMat(a[4]),
-  carga:a[5],pesaje:a[6],ciclo:a[7]||"",mov:a[8]||"",ini:isoMs(a[9]),fin:isoMs(a[10]),tciclo:a[11],id:a[12],src:a[13]||"",fprod:a[14]||"",grupo:String(a[15]||"").toUpperCase(),row:a[16]??null,subOrigen:a[17]||"",subDestino:a[18]||""}; }
+  carga:a[5],pesaje:a[6],ciclo:a[7]||"",mov:a[8]||"",ini:isoMs(a[9]),fin:isoMs(a[10]),tciclo:a[11],id:a[12],src:a[13]||"",fprod:a[14]||"",grupo:String(a[15]||"").toUpperCase(),row:a[16]??null,subOrigen:a[17]||"",subDestino:a[18]||"",operador:a[19]||""}; }
 
 /* ---------- analysis ---------- */
 const ton = r => r.material==="Mineral" ? (r.pesaje||0) : (r.carga||0);
 function analyze(recs){
-  const inc=[]; const add=(k,r,detalle)=>inc.push({k,sev:RULES[k].sev,regla:RULES[k].t,camion:r.camion||"—",turno:r.turno,material:r.material||String(r.materialRaw||"—"),hora:r.fin,detalle,id:r.id,row:r.row,orig:r.origen,dest:r.destino,so:r.subOrigen,sd:r.subDestino,src:r.src,ciclo:r.ciclo});
+  const inc=[]; const add=(k,r,detalle)=>inc.push({k,sev:RULES[k].sev,regla:RULES[k].t,camion:r.camion||"—",turno:r.turno,material:r.material||String(r.materialRaw||"—"),hora:r.fin,detalle,id:r.id,row:r.row,orig:r.origen,dest:r.destino,so:r.subOrigen,sd:r.subDestino,src:r.src,ciclo:r.ciclo,oper:r.operador});
   const exc=[], valid=[];
   for(const r of recs){
     if(EXCLUIR.includes(norm(r.ciclo))){ exc.push(r); continue; }
@@ -561,8 +561,8 @@ function renderQuality(){
   const groups=Object.values(by).sort((a,b)=>(a.sev===b.sev?0:a.sev==="crit"?-1:1)||b.items.length-a.items.length);
   const open=state.qOpen||(state.qOpen=new Set());
   let h=groups.map(g=>`<details class="q-grp" data-k="${g.k}" ${open.has(g.k)?"open":""}><summary data-tip="${tip(esc(g.t),null,RULE_DESC[g.k])}"><i class="dot" style="background:var(--${g.sev})"></i><span class="q-t">${esc(g.t)}</span><span class="q-c">${g.items.length}</span><span class="car" aria-hidden="true">▶</span></summary>
-    <div class="q-rows tbl-wrap"><table><thead><tr><th>Camión</th><th>Turno</th><th>Descarga</th><th>Suborigen</th><th>Destino</th><th>Detalle</th><th>Fila / Id</th></tr></thead><tbody>${
-      g.items.map(x=>`<tr><td><b>${esc(x.camion)}</b></td><td>${x.turno||"—"}</td><td class="tab">${x.hora?hhmm(x.hora):"—"}</td><td><b>${esc(x.so||x.orig||"—")}</b></td><td><b>${esc(x.dest||"—")}</b><div class="muted">${esc(x.sd||"—")}</div></td><td>${esc(x.detalle)}${x.ciclo?`<div class="muted">Ciclo ${esc(x.ciclo)}</div>`:""}</td><td class="tab">${x.row?`Fila ${x.row}`:"—"}<div class="muted">${esc(x.id??"")}${x.src?` · ${esc(x.src)}`:""}</div></td></tr>`).join("")}</tbody></table></div></details>`).join("");
+    <div class="q-rows tbl-wrap"><table><thead><tr><th>Camión</th><th>Turno</th><th>Descarga</th><th>Suborigen</th><th>Destino</th><th>Detalle</th><th>${g.k==="atipico"?"Operador":"Fila / Id"}</th></tr></thead><tbody>${
+      g.items.map(x=>`<tr><td><b>${esc(x.camion)}</b></td><td>${x.turno||"—"}</td><td class="tab">${x.hora?hhmm(x.hora):"—"}</td><td><b>${esc(x.so||x.orig||"—")}</b></td><td><b>${esc(x.dest||"—")}</b><div class="muted">${esc(x.sd||"—")}</div></td><td>${esc(x.detalle)}${x.ciclo?`<div class="muted">Ciclo ${esc(x.ciclo)}</div>`:""}</td>${g.k==="atipico"?`<td><b>${esc(x.oper||"—")}</b></td>`:`<td class="tab">${x.row?`Fila ${x.row}`:"—"}<div class="muted">${esc(x.id??"")}${x.src?` · ${esc(x.src)}`:""}</div></td>`}</tr>`).join("")}</tbody></table></div></details>`).join("");
   if(A.exc.length) h+=`<details class="q-grp" data-k="_exc" ${open.has("_exc")?"open":""}><summary data-tip="${tip("Ciclos excluidos",[["Eliminados",A.excT.elim],["Interrumpidos",A.excT.intr],["Toneladas descontadas",`${fmt(A.excT.ton)} t`]],"No entran a los totales ni a los PDF.")}"><i class="dot" style="background:var(--ink-3)"></i><span class="q-t">Eliminados e interrumpidos</span><span class="q-c">${A.exc.length}</span><span class="car" aria-hidden="true">▶</span></summary>
     <div class="q-rows tbl-wrap"><table><thead><tr><th>Camión</th><th>Turno</th><th>Descarga</th><th>Tipo</th><th class="n">t</th><th>Fila / Id</th></tr></thead><tbody>${
       [...A.exc].sort((a,b)=>(a.turno||9)-(b.turno||9)||byCam(a.camion,b.camion)||(a.fin||0)-(b.fin||0)).map(r=>`<tr><td><b>${esc(r.camion)}</b></td><td>${r.turno||"—"}</td><td class="tab">${r.fin?hhmm(r.fin):"—"}</td><td>${esc(r.ciclo)} · ${esc(r.material||r.materialRaw)}<div class="muted">${esc(r.subOrigen||r.origen)} → ${esc(r.destino)}${r.subDestino?" · "+esc(r.subDestino):""}</div></td><td class="n">${fmt(r.material?ton(r):0)}</td><td class="tab">${r.row?`Fila ${r.row}`:"—"}<div class="muted">${esc(r.id??"")}</div></td></tr>`).join("")}</tbody></table></div></details>`;
