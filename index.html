@@ -195,10 +195,6 @@ details.detail[open]>summary .caret{transform:rotate(90deg)}
 .empty-state{padding:40px 24px;text-align:center;color:var(--ink-2);display:grid;gap:10px;justify-items:center}
 .empty-state b{color:var(--ink);font-size:16px}
 body.nodata main>:not(#empty){display:none}
-.login{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:6px}
-.login input{font:16px var(--font-ui);padding:9px 12px;border:1px solid var(--line);border-radius:6px;min-width:min(280px,100%);background:#fff;color:var(--ink)}
-.login-msg{font-size:13px;color:var(--ink-2);min-height:1.2em}
-.btn-out{font-size:12px;padding:6px 10px}
 body:not(.nodata) #empty{display:none}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -762,34 +758,20 @@ function liveInfo(){
   const t=last?new Date(last):null;
   return {txt: t&&!isNaN(t)?`En vivo · ${dayShort(dkey(t))} ${hhmm(t.getTime())}`:"En vivo", tip:`Los datos son compartidos: cuando alguien carga un Excel, todos los que tienen la página abierta ven el cambio al momento.${t&&!isNaN(t)?`<br>Última carga: ${ddmmyyyy(t)} ${hhmm(t.getTime())}`:""}<br>${docs.length} días guardados.`};
 }
-let SB=null, SESSION=null, started=false;
+let SB=null, started=false;
 async function initShared(){
   const cfg=window.ACARREO_CONFIG||{};
   if(!cfg.supabaseUrl||!cfg.supabaseAnonKey||!window.supabase){ setLive(false,"Solo esta vista","No hay base compartida configurada (config.js). Lo que cargues aquí solo lo verás tú."); load([]); return; }
   SB=window.supabase.createClient(cfg.supabaseUrl,cfg.supabaseAnonKey);
-  const {data}=await SB.auth.getSession(); SESSION=data.session;
-  SB.auth.onAuthStateChange((ev,s)=>{ SESSION=s; if(s&&!started) startShared(); if(!s&&started) location.reload(); });
-  if(SESSION) startShared(); else showLogin();
-}
-function showLogin(){
-  document.body.classList.add("nodata"); setLive(false,"Sin sesión","Inicia sesión con tu correo para ver y cargar los acarreos.");
-  $("btn-load").disabled=true;
-  $("empty-t").textContent="Inicia sesión para ver los acarreos";
-  $("empty-s").innerHTML=`<form class="login" id="login-f"><input type="email" id="login-mail" required placeholder="nombre@cominvi.com" autocomplete="email"><button class="btn btn-primary" type="submit">Enviar liga de acceso</button></form><div class="login-msg" id="login-msg">Te llega un correo con una liga; al abrirla entras directo.</div>`;
-  $("login-f").addEventListener("submit",async e=>{ e.preventDefault(); const mail=$("login-mail").value.trim(); $("login-msg").textContent="Enviando…";
-    const {error}=await SB.auth.signInWithOtp({email:mail,options:{emailRedirectTo:location.origin+location.pathname}});
-    $("login-msg").textContent=error?`No se pudo enviar: ${error.message}`:`Listo. Revisa ${mail} y abre la liga desde este mismo navegador.`; });
+  startShared();
 }
 async function fetchDay(k){ const {data,error}=await SB.from("dias").select("fecha,rows,archivos,actualizado,n").eq("fecha",k).maybeSingle(); if(error) throw error; if(data) docsMap[k]=data; else delete docsMap[k]; }
 async function startShared(){
   started=true; $("btn-load").disabled=false;
-  const out=document.createElement("button"); out.className="btn btn-out"; out.type="button"; out.textContent="Salir";
-  out.setAttribute("data-tip",tipH(null,null,`Sesión: ${esc(SESSION&&SESSION.user&&SESSION.user.email||"")}`)); out.addEventListener("click",()=>SB.auth.signOut());
-  $("btn-load").after(out);
   try{
     const {data,error}=await SB.from("dias").select("fecha,rows,archivos,actualizado,n"); if(error) throw error;
     docsMap={}; (data||[]).forEach(d=>docsMap[d.fecha]=d); rebuild(); const li=liveInfo(); setLive(true,li.txt,li.tip);
-  }catch(e){ setLive(false,"Sin acceso","No se pudo leer la base compartida."); setStatus("No pude leer la base compartida: "+(e.message||e)+". Revisa que tu correo tenga acceso.",true); load([]); return; }
+  }catch(e){ setLive(false,"Sin acceso","No se pudo leer la base compartida."); setStatus("No pude leer la base compartida: "+(e.message||e)+". Revisa la conexión.",true); load([]); return; }
   SB.channel("dias-live").on("postgres_changes",{event:"*",schema:"public",table:"dias"},async p=>{
     const k=(p.new&&p.new.fecha)||(p.old&&p.old.fecha); if(!k) return;
     try{ await fetchDay(k); }catch(e){ return; }
@@ -803,7 +785,6 @@ async function handleFiles(list){
   const sets=[];
   for(const f of fs){ try{ sets.push(parseWorkbook(new Uint8Array(await f.arrayBuffer()),f.name)); } catch(e){ setStatus(`No pude leer ${f.name}: ${e.message}`,true); return; } }
   if(!SB){ load(sets); return; }
-  if(!SESSION){ setStatus("Inicia sesión para cargar archivos.",true); return; }
   const byDay={}; let sinF=0;
   for(const s of sets) for(const r of s.recs){ assignShift(r); if(!r.dia){ sinF++; continue; } (byDay[r.dia]=byDay[r.dia]||{rows:[],arch:new Set()}).rows.push(toRow(r)); byDay[r.dia].arch.add(s.file); }
   const keys=Object.keys(byDay).sort(); if(!keys.length){ setStatus("Los archivos no tienen fecha de producción (columna Q).",true); return; }
@@ -821,7 +802,7 @@ async function handleFiles(list){
     setStatus(sinF?`${sinF} filas sin fecha de producción no se guardaron.`:"",!!sinF);
   }catch(e){
     const c=e&&e.code;
-    setStatus(c==="42501"?"Tu correo no tiene permiso para cargar datos.":`No se pudo guardar la carga (${(e&&e.message)||c||"error"}). Intenta de nuevo.`,true);
+    setStatus(c==="42501"?"La base no permite cargar datos (revisa las reglas en Supabase).":`No se pudo guardar la carga (${(e&&e.message)||c||"error"}). Intenta de nuevo.`,true);
   }finally{ writing=false; lb.disabled=false; lb.textContent="Cargar"; }
 }
 $("q-all").addEventListener("click",()=>{ const ds=[...$("quality").querySelectorAll("details.q-grp")]; const openAll=!ds.every(d=>d.open); ds.forEach(d=>d.open=openAll); });

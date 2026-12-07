@@ -9,20 +9,15 @@ create table if not exists public.dias (
 
 alter table public.dias enable row level security;
 
--- Solo usuarios con sesión iniciada y correo @cominvi.com pueden leer y cargar.
--- Para permitir otro dominio, agrega: or (auth.jwt()->>'email') ilike '%@otrodominio.com'
-create policy "leer_cominvi" on public.dias
-  for select to authenticated
-  using ((auth.jwt()->>'email') ilike '%@cominvi.com');
+-- Acceso abierto: cualquiera con el enlace puede ver y cargar (sin iniciar sesión).
+create policy "leer_todos" on public.dias
+  for select to anon, authenticated using (true);
 
-create policy "insertar_cominvi" on public.dias
-  for insert to authenticated
-  with check ((auth.jwt()->>'email') ilike '%@cominvi.com');
+create policy "insertar_todos" on public.dias
+  for insert to anon, authenticated with check (true);
 
-create policy "actualizar_cominvi" on public.dias
-  for update to authenticated
-  using ((auth.jwt()->>'email') ilike '%@cominvi.com')
-  with check ((auth.jwt()->>'email') ilike '%@cominvi.com');
+create policy "actualizar_todos" on public.dias
+  for update to anon, authenticated using (true) with check (true);
 
 -- Cambios en vivo para todos los que tengan la página abierta
 alter publication supabase_realtime add table public.dias;

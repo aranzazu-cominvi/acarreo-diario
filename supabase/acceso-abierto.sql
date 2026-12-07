@@ -1,0 +1,13 @@
+-- Acceso abierto: cualquiera con el enlace puede ver y cargar (sin iniciar sesión).
+drop policy if exists "leer_cominvi" on public.dias;
+drop policy if exists "insertar_cominvi" on public.dias;
+drop policy if exists "actualizar_cominvi" on public.dias;
+
+create policy "leer_todos" on public.dias
+  for select to anon, authenticated using (true);
+
+create policy "insertar_todos" on public.dias
+  for insert to anon, authenticated with check (true);
+
+create policy "actualizar_todos" on public.dias
+  for update to anon, authenticated using (true) with check (true);

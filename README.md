@@ -11,17 +11,16 @@ Tablero diario de acarreo de mineral y tepetate de COMINVI. Se carga el Excel de
 
 1. **Supabase**: crea una cuenta en https://supabase.com y un proyecto nuevo (plan gratuito).
 2. En el proyecto, abre **SQL Editor**, pega el contenido de `supabase/setup.sql` y ejecútalo.
-3. En **Authentication → URL Configuration**, pon en *Site URL* la dirección de GitHub Pages
-   (`https://aranzazu-cominvi.github.io/acarreo-diario/`) y agrégala también en *Redirect URLs*.
-4. En **Project Settings → API**, copia *Project URL* y *anon public key* y pégalos en `config.js`.
-5. Publica los cambios (commit a `main`). GitHub Pages actualiza la página en uno o dos minutos.
+3. En **Project Settings → API**, copia *Project URL* y la clave *publishable* y pégalos en `config.js`.
+4. Publica los cambios (commit a `main`). GitHub Pages actualiza la página en uno o dos minutos.
 
-Para entrar, cada persona escribe su correo `@cominvi.com` y abre la liga que le llega por correo.
+Acceso abierto: cualquiera con el enlace puede ver el tablero y cargar Excel, sin iniciar sesión.
 
 ## Archivos
 
 - `index.html` — la página completa (diseño, lectura del Excel, hallazgos y PDF).
 - `config.js` — conexión a Supabase.
-- `supabase/setup.sql` — tabla y reglas de acceso.
+- `supabase/setup.sql` — tabla y reglas de acceso (proyecto nuevo).
+- `supabase/acceso-abierto.sql` — cambia a acceso abierto un proyecto que ya tenía las reglas por correo.
 
-> El repositorio es público: no subas aquí archivos Excel ni datos de operación. Los datos viven solo en Supabase, protegidos por las reglas de acceso.
+> El repositorio es público: no subas aquí archivos Excel ni datos de operación. Los datos viven solo en Supabase.
