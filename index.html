@@ -1,0 +1,851 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Control de Acarreos COMINVI</title>
+<meta name="description" content="Tablero diario de acarreo de mineral y tepetate de COMINVI en Aranzazu: toneladas por turno y por camión, hallazgos y reportes PDF a partir del Excel de movimiento detallado.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: dark executive console — slim masthead, four figure tiles, shift matrix + findings, truck ranking, PDF row, collapsed detail. Details live in hover cards. Single dark theme by choice. */
+:root{
+  color-scheme:light;
+  --sky:#eef0f3; --bg:#eef0f3; --card:#d5dae2; --card-2:#c8cfd9; --card-3:#ffffff; --line:#b6c0cd; --line-2:#c3cbd6;
+  --ink:#0b0c0e; --ink-2:#16181c; --ink-3:#2b2f35;
+  --accent:#ff7a1a; --accent-ink:#10223a; --link:#1764b5;
+  --t1:#2a78d6; --t2:#eb6834;
+  --crit:#d03b3b; --warn:#e3a100; --good:#0c9a2e;
+  --font-ui:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --font-fig:"Outfit","Inter","Arial Narrow",sans-serif;
+  --r:8px;
+}
+*{box-sizing:border-box}
+html{background:var(--sky)}
+body{background:linear-gradient(var(--sky) 0 178px,var(--bg) 178px);color:var(--ink);font-family:var(--font-ui);font-size:14px;line-height:1.45}
+.tab,td.n{font-variant-numeric:tabular-nums}
+button{font:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding-inline:20px}
+@media (max-width:520px){.wrap{padding-inline:16px}}
+[data-tip]{cursor:help}
+button[data-tip]{cursor:pointer}
+
+/* masthead */
+.top{border-bottom:0}
+.top-in{display:flex;flex-wrap:wrap;gap:16px 24px;align-items:center;justify-content:space-evenly;padding-block:20px}
+.top-in>.ttl,.top-in>.actions{display:contents}
+.top-in h1{flex:0 0 100%;text-align:center}
+.ttl{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;min-width:0}
+.top h1{margin:0;font-family:var(--font-fig);font-weight:800;font-size:clamp(28px,3.4vw,40px);line-height:1.05;letter-spacing:-.02em;color:var(--ink)}
+.date{font-size:14px;color:var(--ink-2);font-weight:500;border-bottom:1px dotted var(--ink-3)}
+.actions{display:flex;gap:8px;align-items:center}
+.brand-logo{position:fixed;top:calc(8px + env(safe-area-inset-top,0px));right:10px;height:114px;width:auto;z-index:40;pointer-events:none}
+@media (max-width:1520px){.top-in{padding-inline:124px}}
+@media (max-width:760px){.top-in{padding-inline:0}.top-in h1{padding-right:110px;text-align:left}}
+.daypick{display:inline-flex;align-items:stretch;border:1px solid var(--line);border-radius:6px;background:var(--card);overflow:hidden}
+.daypick button{border:0;background:transparent;color:var(--ink-2);padding:4px 10px;font-size:16px;line-height:1}
+.daypick button:hover:not([disabled]){background:var(--card-2);color:var(--ink)}
+.daypick button[disabled]{opacity:.3;cursor:default}
+.daypick select{border:0;border-inline:1px solid var(--line);background:var(--card);color:var(--ink);font:600 14px var(--font-ui);padding:6px 10px;cursor:pointer}
+.daypick select:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.btn{border:1px solid var(--line);border-radius:6px;padding:8px 14px;font-weight:600;font-size:13px;background:var(--card);color:var(--ink)}
+.btn:hover{background:var(--card-2)}
+.btn-primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn-primary:hover{background:var(--accent);filter:brightness(1.1)}
+.btn[disabled]{opacity:.5;cursor:not-allowed}
+.status{font-size:12.5px;color:var(--crit);min-height:0}
+.status:empty{display:none}
+.status{padding-bottom:12px}
+.dropping main{outline:2px dashed var(--accent);outline-offset:6px;border-radius:10px}
+
+main{display:grid;gap:18px;padding-block:22px 44px}
+
+/* tiles */
+.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+#k-total{display:none}
+@media (max-width:760px){.kpis{grid-template-columns:1fr}}
+@media (max-width:480px){.kpis{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);min-width:0;box-shadow:0 1px 2px rgba(16,34,58,.06)}
+#k-total{background:var(--accent);border-color:var(--accent);color:var(--ink)}
+#k-total .lbl,#k-total .val small{color:rgba(16,34,58,.72)}
+#k-total .split{background:rgba(16,34,58,.15)}
+#k-total .split span:first-child{background:#fff!important}
+#k-total .split span:last-child{background:var(--ink)!important}
+.kpi{padding:16px 18px;display:flex;flex-direction:column;gap:8px;transition:border-color .15s}
+.kpi:hover,.kpi:focus-visible{border-color:var(--line)}
+.lbl{font-size:11.5px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3)}
+.val{font-family:var(--font-fig);font-weight:700;font-size:44px;letter-spacing:-.02em;line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap}
+.val small{font-family:var(--font-ui);font-size:15px;font-weight:600;color:var(--ink-3);margin-left:4px}
+.split{height:6px;border-radius:3px;display:flex;gap:2px;overflow:hidden;background:var(--line-2);margin-top:4px}
+.split span{display:block;height:100%}
+.sw{width:9px;height:9px;border-radius:2px;display:inline-block;flex:none}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block;flex:none}
+.qrow{display:flex;gap:18px;align-items:flex-end}
+.qrow .q{display:flex;flex-direction:column;gap:4px}
+.qrow .val{font-size:34px}
+.qrow .ql{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--ink-2);font-weight:600}
+
+/* sections */
+.two{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-items:start}
+.two>article:first-child{order:2}
+@media (max-width:980px){.two{grid-template-columns:1fr}}
+.sec-h{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px 14px;padding:14px 18px 0}
+.sec-h h2{margin:0;font-size:11.5px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3)}
+.body{padding:10px 18px 16px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:var(--ink-3);font-weight:700;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:10px;border-bottom:1px solid var(--line-2);vertical-align:middle}
+td.n,th.n{text-align:right;white-space:nowrap}
+tr.tot td{border-bottom:0;border-top:1px solid var(--ink-3);font-weight:700}
+td[data-tip]:hover{background:var(--card-2)}
+.tbl-wrap{overflow-x:auto}
+.tbl-wrap.wide table{min-width:720px}
+.bar2{display:flex;height:8px;border-radius:3px;overflow:hidden;gap:2px;min-width:80px;background:var(--line-2)}
+.bar2 span{display:block;height:100%}
+.cmp-t td,.cmp-t th{padding:14px 12px}
+.cmp-t td:first-child,.cmp-t th:first-child{width:1%;white-space:nowrap;padding-right:22px}
+.cmp-t td.n,.cmp-t th.n{width:1%;white-space:nowrap}
+.cmp-t tr.tot td{border-top:2px solid var(--ink)}
+.cmp-t td:last-child{width:auto;min-width:220px;padding-left:22px}
+.cmp-t .bar2{height:30px;border-radius:6px;min-width:200px}
+.cmp-t .bar2 span{display:flex;align-items:center;padding-inline:10px;color:#fff;font:700 13px var(--font-ui);white-space:nowrap;overflow:hidden}
+.cmp-t .bar2 span+span{justify-content:flex-end}
+
+.q-list{display:grid}
+.q-item{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 6px;border-bottom:1px solid var(--line-2);border-radius:4px}
+.q-item:last-child{border-bottom:0}
+.q-item:hover,.q-item:focus-visible{background:var(--card-2)}
+.q-item .q-t{font-weight:600;font-size:13.5px}
+.q-item .q-c{font-family:var(--font-fig);font-stretch:85%;font-weight:700;font-size:20px;font-variant-numeric:tabular-nums}
+.q-none{color:var(--ink-3);padding:10px 6px;display:flex;gap:8px;align-items:center}
+
+/* chart */
+.ctrl{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}
+.seg{display:inline-flex;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:2px}
+.seg button{border:0;background:transparent;color:var(--ink-3);padding:4px 11px;border-radius:4px;font-weight:600;font-size:12.5px}
+.seg button[aria-pressed="true"]{background:var(--ink);color:#fff}
+.legend{display:flex;gap:12px;font-size:12px;color:var(--ink-2)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.chart-wrap{position:relative;overflow-x:auto}
+#chart svg{display:block;width:100%;height:auto}
+#chart text{fill:var(--ink-2);font-family:var(--font-ui);font-size:12px}
+#chart .ax{fill:var(--ink-3);font-size:11px}
+#chart .lbl-total{fill:var(--ink);font-weight:700;font-size:12.5px}
+#chart .lbl-trips{fill:var(--ink);font-weight:700;font-size:13px}
+#chart .lbl-head{fill:var(--ink-3);font-size:11px;font-weight:700;letter-spacing:.1em}
+#chart .grid{stroke:var(--line-2);stroke-width:1}
+#chart .hit{fill:transparent}
+#chart .hit:hover{fill:var(--card-2)}
+.chart-foot{display:flex;justify-content:flex-end;gap:16px;margin-top:6px}
+.linkbtn{background:none;border:0;color:var(--link);font-weight:600;font-size:12.5px;padding:0}
+
+/* downloads */
+.dl-row{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+@media (max-width:900px){.dl-row{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.dl{display:flex;justify-content:space-between;align-items:center;gap:8px;border:1px solid var(--line);background:var(--card-2);border-radius:6px;padding:10px 12px;color:var(--ink);font-weight:600;font-size:13px;text-align:left}
+.dl:hover{border-color:var(--accent)}
+.dl .ico{font-size:10.5px;font-weight:700;letter-spacing:.08em;color:var(--link)}
+.dl[disabled]{opacity:.4;cursor:not-allowed}
+.note{font-size:12.5px;color:var(--crit);margin-top:8px}
+.note:empty{display:none}
+.note.ok{color:var(--good)}
+
+/* detail */
+details.detail>summary{list-style:none;cursor:pointer;padding:14px 18px;display:flex;justify-content:space-between;align-items:center}
+details.detail>summary::-webkit-details-marker{display:none}
+details.detail>summary h2{margin:0;font-size:11.5px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3)}
+details.detail>summary .caret{transition:transform .15s;color:var(--ink-3);font-size:11px}
+details.detail[open]>summary .caret{transform:rotate(90deg)}
+.tabs{display:flex;gap:2px;border-bottom:1px solid var(--line);padding:0 18px;flex-wrap:wrap}
+.tabs button{border:0;background:none;padding:10px 12px;font-weight:600;font-size:13px;color:var(--ink-3);border-bottom:2px solid transparent;margin-bottom:-1px;display:inline-flex;gap:8px;align-items:center}
+.tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--accent)}
+.count{font-size:11.5px;background:var(--card-2);border-radius:999px;padding:0 7px;color:var(--ink-2)}
+.panel{padding:10px 18px 16px}
+.panel td{font-size:13px}
+.empty{padding:18px 0;color:var(--ink-3)}
+.sev{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;white-space:nowrap}
+
+/* hover card */
+#hc{position:fixed;z-index:50;pointer-events:none;background:var(--card-3);border:1px solid var(--line);color:var(--ink);border-radius:8px;padding:10px 12px;font-size:12.5px;line-height:1.55;box-shadow:0 8px 24px rgba(16,34,58,.18);max-width:320px;opacity:0;transform:translateY(3px);transition:opacity .12s,transform .12s}
+#hc.on{opacity:1;transform:none}
+#hc b{color:var(--ink)}
+#hc .h{font-weight:700;margin-bottom:4px;font-size:13px}
+#hc .r{display:flex;justify-content:space-between;gap:18px;color:var(--ink-2)}
+#hc .r span:last-child{color:var(--ink);font-variant-numeric:tabular-nums;font-weight:600}
+#hc .m{color:var(--ink-2)}
+/* live + findings dropdown + empty */
+.live{display:inline-flex;align-items:center;gap:7px;font-size:12px;color:var(--ink-2);font-weight:600;padding:4px 10px;border:1px solid var(--line);border-radius:999px;background:var(--card)}
+.live i{width:7px;height:7px;border-radius:50%;background:var(--ink-3)}
+.live.on i{background:var(--good);box-shadow:0 0 0 3px rgba(47,191,79,.18)}
+.live.flash{border-color:var(--good)}
+.q-list{min-width:0}
+.q-grp{border-bottom:1px solid var(--line-2);min-width:0}
+.q-rows{max-width:100%;overflow-x:auto}
+.q-grp:last-child{border-bottom:0}
+.q-grp>summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:12px;align-items:center;padding:10px 6px;border-radius:4px}
+.q-grp>summary::-webkit-details-marker{display:none}
+.q-grp>summary:hover{background:var(--card-2)}
+.q-grp .q-t{font-weight:600;font-size:13.5px}
+.q-grp .q-c{font-family:var(--font-fig);font-stretch:85%;font-weight:700;font-size:20px;font-variant-numeric:tabular-nums}
+.q-grp .car{color:var(--ink-3);font-size:10px;transition:transform .15s}
+.q-grp[open] .car{transform:rotate(90deg)}
+.q-rows{padding:2px 6px 12px}
+.q-rows table{font-size:12.5px;min-width:660px}
+.q-rows td{padding:7px 8px;vertical-align:top}
+.q-rows th{padding:6px 8px}
+.q-rows .muted{color:var(--ink-3);font-size:11.5px}
+.empty-state{padding:40px 24px;text-align:center;color:var(--ink-2);display:grid;gap:10px;justify-items:center}
+.empty-state b{color:var(--ink);font-size:16px}
+body.nodata main>:not(#empty){display:none}
+.login{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:6px}
+.login input{font:16px var(--font-ui);padding:9px 12px;border:1px solid var(--line);border-radius:6px;min-width:min(280px,100%);background:#fff;color:var(--ink)}
+.login-msg{font-size:13px;color:var(--ink-2);min-height:1.2em}
+.btn-out{font-size:12px;padding:6px 10px}
+body:not(.nodata) #empty{display:none}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<header class="top">
+  <div class="wrap">
+    <div class="top-in">
+      <div class="ttl">
+        <h1 id="h-title" tabindex="0">Acarreo Diario Aranzazu</h1>
+        <div class="daypick" id="daypick"><button type="button" id="d-prev" aria-label="Día anterior">‹</button><select id="day" aria-label="Día"></select><button type="button" id="d-next" aria-label="Día siguiente">›</button></div>
+        <div class="seg" role="group" aria-label="Grupo de operadores" id="seg-grp"></div>
+      </div>
+      <div class="actions">
+        <input type="file" id="file-in" accept=".xlsx,.xls" multiple hidden>
+        <span class="live" id="live" tabindex="0"><i></i><span id="live-t">Conectando…</span></span>
+        <button class="btn" id="btn-load" type="button">Cargar</button>
+        <img class="brand-logo" alt="COMINVI" width="38" height="40" src="data:image/png;base64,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">
+        <button class="btn btn-primary" id="btn-zip" type="button" hidden>ZIP</button>
+      </div>
+    </div>
+    <div class="status" id="status" role="status"></div>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="card empty-state" id="empty"><b id="empty-t">Cargando datos…</b><span id="empty-s">Un momento.</span></section>
+  <section class="kpis" aria-label="Indicadores">
+    <article class="card kpi" id="k-Mineral" tabindex="0"></article>
+    <article class="card kpi" id="k-Tepetate" tabindex="0"></article>
+    <article class="card kpi" id="k-total" tabindex="0"></article>
+    <article class="card kpi" id="k-quality" tabindex="0"></article>
+  </section>
+
+  <section class="two">
+    <article class="card">
+      <div class="sec-h"><h2>Por turno</h2>
+        <div class="legend" aria-hidden="true"><span><i class="sw" style="background:var(--t1)"></i>1er</span><span><i class="sw" style="background:var(--t2)"></i>2do</span></div>
+      </div>
+      <div class="body"><div class="tbl-wrap" id="cmp"></div></div>
+    </article>
+    <article class="card">
+      <div class="sec-h"><h2>Hallazgos</h2><button class="linkbtn" type="button" id="q-all">Desplegar todo</button></div>
+      <div class="body" id="quality"></div>
+    </article>
+  </section>
+
+  <section class="card">
+    <div class="sec-h">
+      <h2>Camiones</h2>
+      <div class="seg" role="group" aria-label="Material" id="seg-mat">
+        <button type="button" data-v="Mineral" aria-pressed="true">Mineral</button>
+        <button type="button" data-v="Tepetate" aria-pressed="false">Tepetate</button>
+        <button type="button" data-v="Ambos" aria-pressed="false">Ambos</button>
+      </div>
+    </div>
+    <div class="body">
+      <div class="chart-wrap" id="chart-wrap">
+        <div id="chart"></div>
+        <div id="chart-table" hidden></div>
+      </div>
+      <div class="chart-foot">
+        <button class="linkbtn" type="button" id="btn-all"></button>
+        <button class="linkbtn" type="button" id="btn-chart-view">Tabla</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="sec-h"><h2>PDF</h2></div>
+    <div class="body">
+      <div class="dl-row" id="exp-list"></div>
+      <div class="note" id="exp-note" role="status"></div>
+    </div>
+  </section>
+
+  <details class="card detail" id="detail">
+    <summary><h2>Detalle</h2><span class="caret" aria-hidden="true">▶</span></summary>
+    <div class="tabs" role="tablist" aria-label="Detalle">
+      <button role="tab" type="button" id="tab-inc" aria-selected="true" aria-controls="p-inc">Hallazgos <span class="count" id="c-inc">0</span></button>
+      <button role="tab" type="button" id="tab-exc" aria-selected="false" aria-controls="p-exc">Excluidos <span class="count" id="c-exc">0</span></button>
+      <button role="tab" type="button" id="tab-cam" aria-selected="false" aria-controls="p-cam">Camiones <span class="count" id="c-cam">0</span></button>
+    </div>
+    <div class="panel" role="tabpanel" id="p-inc" aria-labelledby="tab-inc"></div>
+    <div class="panel" role="tabpanel" id="p-exc" aria-labelledby="tab-exc" hidden></div>
+    <div class="panel" role="tabpanel" id="p-cam" aria-labelledby="tab-cam" hidden></div>
+  </details>
+</main>
+<div id="hc" role="tooltip" aria-hidden="true"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="config.js"></script>
+<script>
+(function(){
+"use strict";
+const EXCLUIR = ["eliminado","interrumpido"];
+const MATS = ["Mineral","Tepetate"];
+const TURNOS = [1,2];
+const TLAB = {1:"1er turno",2:"2do turno"};
+const RULES = {
+  sinPesaje:      {sev:"crit", t:"Mineral sin pesaje en tolva"},
+  sinCarga:       {sev:"crit", t:"Tepetate sin carga media"},
+  movimiento:     {sev:"crit", t:"Material distinto al tipo de movimiento"},
+  traslape:       {sev:"crit", t:"Ciclos traslapados"},
+  duplicado:      {sev:"crit", t:"Posible ciclo duplicado"},
+  noReconocida:   {sev:"crit", t:"Fila sin fecha de producción, turno, camión o material"},
+  atipico:        {sev:"warn", t:"Pesaje atípico"},
+  sinCargaMin:    {sev:"warn", t:"Mineral sin carga media"},
+  tepPesaje:      {sev:"warn", t:"Tepetate con pesaje en tolva"},
+  cicloLargo:     {sev:"warn", t:"Ciclo muy largo"},
+  cicloCorto:     {sev:"warn", t:"Ciclo de mineral demasiado corto"},
+  arrastrado:     {sev:"warn", t:"Inicio arrastrado de otro día"},
+  fueraTurno:     {sev:"warn", t:"Hora fuera del turno"}
+};
+const RULE_TEXT = [
+  "Mineral sin pesaje en tolva: ciclo válido con 0 t o vacío en la columna AJ. Cuenta 0 t en el total.",
+  "Tepetate sin carga media: ciclo válido con 0 t o vacío en la columna AH.",
+  "Material distinto al tipo de movimiento: por ejemplo, material Tepetate con movimiento Acarreo Mineral.",
+  "Ciclos traslapados: el camión empieza un ciclo antes de terminar el anterior (más de 1 min).",
+  "Posible ciclo duplicado: el mismo camión cierra dos ciclos con menos de 3 min de diferencia.",
+  "Pesaje atípico: el pesaje en tolva es menor al 70 % o mayor al 130 % de la carga media nominal.",
+  "Tepetate con pesaje en tolva: el tepetate no debería pasar por la báscula.",
+  "Ciclo muy largo: tiempo de ciclo mayor a 300 min.",
+  "Inicio arrastrado de otro día: más de 24 h entre la fecha de inicio y la de fin.",
+  "Hora fuera del turno: la descarga no cae en su turno (1er turno 07:00–19:00, 2do turno 19:00–07:00, 15 min de tolerancia)."
+];
+
+const $ = id => document.getElementById(id);
+const norm = s => String(s==null?"":s).normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase().replace(/\s+/g," ").trim();
+const fmt = (n,d=2) => (n==null||isNaN(n)) ? "—" : n.toLocaleString("es-MX",{minimumFractionDigits:d,maximumFractionDigits:d});
+const fmt0 = n => n.toLocaleString("es-MX");
+const esc = s => String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const pad = n => String(n).padStart(2,"0");
+const hhmm = ms => { if(ms==null) return "—"; const d=new Date(ms); return pad(d.getHours())+":"+pad(d.getMinutes()); };
+const ddmm = ms => { if(ms==null) return "—"; const d=new Date(ms); return pad(d.getDate())+"/"+pad(d.getMonth()+1); };
+const byCam = (a,b) => a.localeCompare(b,"es",{numeric:true});
+
+let state = { file:"", periodo:"", recs:[], totalRows:0, A:null, mat:"Mineral", chartTable:false };
+
+/* ---------- parsing ---------- */
+function toNum(v){
+  if(v==null||v==="") return null;
+  if(typeof v==="number") return isFinite(v)?v:null;
+  const s=String(v).trim().replace(/\s/g,"");
+  if(!s||s==="-") return null;
+  const n=parseFloat(s.includes(",")&&!s.includes(".")?s.replace(",","."):s.replace(/,/g,""));
+  return isFinite(n)?n:null;
+}
+function datePart(v){
+  if(v==null||v==="") return null;
+  if(v instanceof Date) return {y:v.getFullYear(),m:v.getMonth()+1,d:v.getDate()};
+  if(typeof v==="number"){ const p=XLSX.SSF.parse_date_code(v); return p?{y:p.y,m:p.m,d:p.d}:null; }
+  const s=String(v).trim();
+  let m=s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/); if(m) return {y:+m[1],m:+m[2],d:+m[3]};
+  m=s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})/); if(m) return {y:m[3].length===2?2000+ +m[3]:+m[3],m:+m[2],d:+m[1]};
+  return null;
+}
+function timePart(v){
+  if(v==null||v==="") return {H:0,M:0,S:0};
+  if(v instanceof Date) return {H:v.getHours(),M:v.getMinutes(),S:v.getSeconds()};
+  if(typeof v==="number"){ const p=XLSX.SSF.parse_date_code(v); return p?{H:p.H,M:p.M,S:Math.round(p.S)}:{H:0,M:0,S:0}; }
+  const m=String(v).match(/(\d{1,2}):(\d{2})(?::(\d{2}))?/);
+  return m?{H:+m[1],M:+m[2],S:+(m[3]||0)}:{H:0,M:0,S:0};
+}
+function toMs(f,h){ const d=datePart(f); if(!d) return null; const t=timePart(h); return new Date(d.y,d.m-1,d.d,t.H,t.M,t.S).getTime(); }
+function isoMs(s){ if(!s) return null; const m=s.match(/(\d+)-(\d+)-(\d+)T(\d+):(\d+):(\d+)/); return m?new Date(+m[1],m[2]-1,+m[3],+m[4],+m[5],+m[6]).getTime():null; }
+function cleanMat(v){ const n=norm(v); if(n.startsWith("mineral")) return "Mineral"; if(n.startsWith("tepetate")) return "Tepetate"; return null; }
+function turnoN(v){ const n=norm(v); if(/(^|\D)1(\D|$)/.test(n)) return 1; if(/(^|\D)2(\D|$)/.test(n)) return 2; return null; }
+
+function parseWorkbook(buf, fileName){
+  const wb = XLSX.read(buf,{type:"array"});
+  const ws = wb.Sheets[wb.SheetNames[0]];
+  const rows = XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:null,blankrows:true});
+  const r0 = ws["!ref"] ? XLSX.utils.decode_range(ws["!ref"]).s.r : 0;
+  let periodo="";
+  for(let i=0;i<Math.min(6,rows.length);i++) for(const c of rows[i]||[]){
+    if(typeof c==="string" && /periodo seleccionado/i.test(c)){ periodo=c.split(/:(.+)/)[1]||""; periodo=periodo.replace(/\s+/g," ").trim(); }
+  }
+  let h=-1;
+  for(let i=0;i<Math.min(15,rows.length);i++){ const ns=(rows[i]||[]).map(norm); if(ns.includes("camion")&&ns.includes("material")){h=i;break;} }
+  if(h<0) throw new Error("No encontré la fila de encabezados (con las columnas Camión y Material). Revisa que sea el reporte de movimiento detallado.");
+  const H=(rows[h]||[]).map(norm);
+  const col=(names,fb,prefix)=>{ for(const n of names){ const i=prefix?H.findIndex(x=>x.startsWith(n)):H.indexOf(n); if(i>=0) return i; } return fb; };
+  const C={
+    turno:col(["turno"],17), camion:col(["camion"],23), origen:col(["origen"],26), destino:col(["destino"],28),
+    material:col(["material"],30), mov:col(["tipo de movimiento"],32),
+    carga:col(["carga media","carga"],33,true), pesaje:col(["pesaje en tolva"],35,true),
+    ciclo:col(["tipo de ciclo"],50), fIni:col(["fecha de inicio"],8), hIni:col(["hora de inicio"],9),
+    fFin:col(["fecha final"],10), subOri:col(["suborigen","sub origen","sub-origen"],col(["origen"],26)+1), subDes:col(["subdestino","sub destino","sub-destino"],col(["destino"],28)+1), fprod:col(["fecha de produccion"],16), grupo:col(["grupo de operadores"],21), hFin:col(["hora de finalizacion"],11), tciclo:col(["tiempo de ciclo"],38,true), id:col(["id ciclo"],59)
+  };
+  const recs=[]; let total=0;
+  for(let i=h+1;i<rows.length;i++){
+    const r=rows[i]; if(!r||r.every(v=>v==null||v==="")) continue;
+    total++;
+    const g=k=>r[C[k]];
+    recs.push({
+      row:i+1+r0, fprod:g("fprod"), grupo:g("grupo")==null?"":String(g("grupo")).trim().toUpperCase(), turnoRaw:g("turno"), turno:turnoN(g("turno")), camion:g("camion")==null?"":String(g("camion")).trim(),
+      origen:g("origen")==null?"":String(g("origen")).trim(), destino:g("destino")==null?"":String(g("destino")).trim(),
+      subOrigen:g("subOri")==null?"":String(g("subOri")).trim(), subDestino:g("subDes")==null?"":String(g("subDes")).trim(),
+      materialRaw:g("material"), material:cleanMat(g("material")), mov:g("mov")==null?"":String(g("mov")).trim(),
+      carga:toNum(g("carga")), pesaje:toNum(g("pesaje")), ciclo:g("ciclo")==null?"":String(g("ciclo")).trim(),
+      ini:toMs(g("fIni"),g("hIni")), fin:toMs(g("fFin"),g("hFin")), tciclo:toNum(g("tciclo")), id:g("id")
+    });
+  }
+  if(!recs.length) throw new Error("La hoja no tiene filas de datos debajo de los encabezados.");
+  recs.forEach(r=>r.src=fileName);
+  return {file:fileName, periodo, recs, totalRows:total};
+}
+const msIso = ms => { if(ms==null) return null; const d=new Date(ms); return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`; };
+const s0 = v => v==null?"":String(v).trim();
+function toRow(r){ return [s0(r.turnoRaw),r.camion,r.origen,r.destino,s0(r.materialRaw),r.carga,r.pesaje,r.ciclo,r.mov,msIso(r.ini),msIso(r.fin),r.tciclo,r.id==null||r.id===""?null:r.id,r.src||"",r.fprod instanceof Date?ddmmyyyy(r.fprod):(typeof r.fprod==="number"?(()=>{const p=XLSX.SSF.parse_date_code(r.fprod);return p?`${pad(p.d)}/${pad(p.m)}/${p.y}`:"";})():s0(r.fprod)),r.grupo||"",r.row??null,r.subOrigen||"",r.subDestino||""]; }
+function fromRow(a){ return {turnoRaw:a[0],turno:turnoN(a[0]),camion:a[1]||"",origen:a[2]||"",destino:a[3]||"",materialRaw:a[4],material:cleanMat(a[4]),
+  carga:a[5],pesaje:a[6],ciclo:a[7]||"",mov:a[8]||"",ini:isoMs(a[9]),fin:isoMs(a[10]),tciclo:a[11],id:a[12],src:a[13]||"",fprod:a[14]||"",grupo:String(a[15]||"").toUpperCase(),row:a[16]??null,subOrigen:a[17]||"",subDestino:a[18]||""}; }
+
+/* ---------- analysis ---------- */
+const ton = r => r.material==="Mineral" ? (r.pesaje||0) : (r.carga||0);
+function analyze(recs){
+  const inc=[]; const add=(k,r,detalle)=>inc.push({k,sev:RULES[k].sev,regla:RULES[k].t,camion:r.camion||"—",turno:r.turno,material:r.material||String(r.materialRaw||"—"),hora:r.fin,detalle,id:r.id,row:r.row,orig:r.origen,dest:r.destino,so:r.subOrigen,sd:r.subDestino,src:r.src,ciclo:r.ciclo});
+  const exc=[], valid=[];
+  for(const r of recs){
+    if(EXCLUIR.includes(norm(r.ciclo))){ exc.push(r); continue; }
+    if(!r.dia||!r.turno||!r.material||!r.camion){ add("noReconocida",r,`Fecha de producción "${r.fprod??""}", turno "${r.turnoRaw??""}", material "${r.materialRaw??""}". No se suma a ningún reporte.`); continue; }
+    valid.push(r);
+  }
+  for(const r of valid){
+    const m=norm(r.mov);
+    if(r.material==="Mineral"){
+      if(!r.pesaje) add("sinPesaje",r,`Pesaje ${r.pesaje==null?"vacío":"0 t"}; carga media ${fmt(r.carga)} t. Se suma como 0 t.`);
+      if(!r.carga && r.pesaje>0) add("sinCargaMin",r,`Pesaje ${fmt(r.pesaje)} t con carga media ${r.carga==null?"vacía":"0 t"}.`);
+      if(r.pesaje>0 && r.carga>0){ const q=r.pesaje/r.carga; if(q<0.7||q>1.3) add("atipico",r,`${fmt(r.pesaje)} t contra ${fmt(r.carga,0)} t nominales (${Math.round(q*100)} %).`); }
+      if(m && m.includes("tepetate")) add("movimiento",r,`Material Mineral con movimiento "${r.mov}".`);
+    } else {
+      if(!r.carga) add("sinCarga",r,`Carga media ${r.carga==null?"vacía":"0 t"}. Se suma como 0 t.`);
+      if(r.pesaje>0) add("tepPesaje",r,`Pesaje en tolva ${fmt(r.pesaje)} t; destino ${r.destino||"—"}.`);
+      if(m && m.includes("mineral")) add("movimiento",r,`Material Tepetate con movimiento "${r.mov}".`);
+    }
+    if(r.material==="Mineral" && r.tciclo!=null && r.tciclo<15) add("cicloCorto",r,`Tiempo de ciclo ${fmt(r.tciclo,1)} min con ${fmt(r.pesaje)} t (${r.origen||"—"} → ${r.destino||"—"}, ${r.ciclo||"—"}).`);
+    if(r.tciclo>300) add("cicloLargo",r,`Tiempo de ciclo ${fmt0(Math.round(r.tciclo))} min (${fmt(r.tciclo/60,1)} h).`);
+  }
+  const porCam={};
+  valid.filter(r=>r.fin!=null).forEach(r=>(porCam[r.camion]=porCam[r.camion]||[]).push(r));
+  for(const cam in porCam){
+    const L=porCam[cam].sort((a,b)=>a.fin-b.fin);
+    for(let i=1;i<L.length;i++){
+      const p=L[i-1], r=L[i];
+      const start = r.tciclo!=null ? r.fin - r.tciclo*60000 : null;
+      if(r.fin-p.fin < 3*60000) add("duplicado",r,`Termina a las ${hhmm(r.fin)}, ${Math.round((r.fin-p.fin)/60000)} min después del ciclo anterior (${hhmm(p.fin)}, ${p.material}).`);
+      else if(start!=null && start < p.fin-60000) add("traslape",r,`Empieza a las ${hhmm(start)}, antes de que termine el ciclo anterior (${hhmm(p.fin)}).`);
+    }
+  }
+  inc.sort((a,b)=>(a.sev===b.sev?0:a.sev==="crit"?-1:1)||(a.turno||9)-(b.turno||9)||byCam(a.camion,b.camion)||(a.hora||0)-(b.hora||0));
+
+  const G={}; MATS.forEach(m=>{G[m]={}; [1,2,"T"].forEach(t=>G[m][t]={viajes:0,cams:new Set(),ton:0});});
+  for(const r of valid){ for(const t of [r.turno,"T"]){ const g=G[r.material][t]; g.viajes++; g.cams.add(r.camion); g.ton+=ton(r);} }
+  const excT={viajes:exc.length,ton:exc.reduce((s,r)=>s+(r.material?ton(r):0),0),
+    elim:exc.filter(r=>norm(r.ciclo)==="eliminado").length, intr:exc.filter(r=>norm(r.ciclo)==="interrumpido").length};
+  const tipos={}; recs.forEach(r=>{const k=r.ciclo||"(vacío)"; tipos[k]=(tipos[k]||0)+1;});
+  return {valid,exc,inc,G,excT,tipos};
+}
+
+/* ---------- hover cards ---------- */
+const RULE_DESC = {
+  sinPesaje:"Ciclo válido de mineral con 0 t o vacío en pesaje en tolva (AJ). Se suma como 0 t.",
+  sinCarga:"Ciclo válido de tepetate con 0 t o vacío en carga media (AH). Se suma como 0 t.",
+  movimiento:"El material no coincide con el tipo de movimiento.",
+  traslape:"Según la hora de descarga y el tiempo de ciclo, el camión empezó antes de terminar el ciclo anterior.",
+  duplicado:"El camión cierra dos ciclos con menos de 3 min de diferencia.",
+  noReconocida:"Fila sin fecha de producción, turno, camión o material. No entra a ningún reporte.",
+  atipico:"Pesaje en tolva menor al 70 % o mayor al 130 % de la carga media nominal.",
+  sinCargaMin:"Mineral con pesaje pero sin carga media capturada.",
+  tepPesaje:"Tepetate con pesaje en tolva; no debería pasar por báscula.",
+  cicloLargo:"Tiempo de ciclo mayor a 300 min.",
+  cicloCorto:"Viaje de mineral con tiempo de ciclo menor a 15 min; no es físicamente posible desde los niveles de mina. Suele ser una captura manual o un pesaje movido de otro ciclo.",
+  arrastrado:"Más de 24 h entre la fecha de inicio y la de descarga.",
+  fueraTurno:"Descarga fuera del horario del turno (1er 07–19 h, 2do 19–07 h, 15 min de tolerancia)."
+};
+const attr = s => String(s).replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+function tipH(h, rows, extra){
+  return (`${h?`<div class="h">${h}</div>`:""}${(rows||[]).map(r=>`<div class="r"><span>${r[0]}</span><span>${r[1]}</span></div>`).join("")}${extra?`<div class="m">${extra}</div>`:""}`);
+}
+const tip = (h,rows,extra) => attr(tipH(h,rows,extra));
+const hc=$("hc"); let hcEl=null, hcTimer=null;
+function hcShow(el,x,y){ hcEl=el; hc.innerHTML=el.getAttribute("data-tip"); hc.classList.add("on"); hcMove(x,y); }
+function hcMove(x,y){ const w=hc.offsetWidth,h=hc.offsetHeight,vw=innerWidth,vh=innerHeight; let lx=x+14, ly=y+16; if(lx+w>vw-8) lx=x-w-14; if(lx<8) lx=8; if(ly+h>vh-8) ly=y-h-12; if(ly<8) ly=8; hc.style.left=lx+"px"; hc.style.top=ly+"px"; }
+function hcHide(){ hcEl=null; hc.classList.remove("on"); }
+document.addEventListener("mouseover",e=>{ const el=e.target.closest&&e.target.closest("[data-tip]"); if(el){ if(el!==hcEl) hcShow(el,e.clientX,e.clientY);} else if(hcEl) hcHide(); });
+document.addEventListener("mousemove",e=>{ if(hcEl) hcMove(e.clientX,e.clientY); });
+document.addEventListener("focusin",e=>{ const el=e.target.closest&&e.target.closest("[data-tip]"); if(el){ const b=el.getBoundingClientRect(); hcShow(el,b.left+8,b.bottom-8);} });
+document.addEventListener("focusout",()=>hcHide());
+document.addEventListener("touchstart",e=>{ const el=e.target.closest&&e.target.closest("[data-tip]"); if(el){ const t=e.touches[0]; hcShow(el,t.clientX,t.clientY); clearTimeout(hcTimer); hcTimer=setTimeout(hcHide,3500);} else hcHide(); },{passive:true});
+addEventListener("scroll",()=>{ if(hcEl) hcHide(); },{passive:true});
+
+/* ---------- rendering ---------- */
+const pct = (a,b) => b>0 ? Math.round(a/b*100) : 0;
+function setStatus(msg,err){ const s=$("status"); s.textContent=err?msg:""; }
+const dkey = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const kdate = k => { const [y,m,d]=k.split("-").map(Number); return new Date(y,m-1,d); };
+function assignShift(r){
+  r.turnoSis=r.turno; const d=datePart(r.fprod);
+  r.dia = d ? `${d.y}-${pad(d.m)}-${pad(d.d)}` : null;
+}
+function grpSuffix(){ return state.grp&&state.grp!=="Todos" ? "_"+state.grp.replace(/[^A-Za-z0-9]+/g,"") : ""; }
+function grpTxt(){ return state.grp&&state.grp!=="Todos" ? `  |  Grupo: ${state.grp}` : ""; }
+const grpLabel = g => g==="Todos"?"Todos":g==="COMINVI"?"COMINVI":g.split(/\s+/).map(w=>w.length<=3?w:w.charAt(0)+w.slice(1).toLowerCase()).join(" ").replace(/Mineria/,"Minería");
+const ddmmyyyy = d => `${pad(d.getDate())}/${pad(d.getMonth()+1)}/${d.getFullYear()}`;
+function dayLabelLong(){ return state.day?ddmmyyyy(kdate(state.day)):"—"; }
+function dayShort(k){ const s=kdate(k).toLocaleDateString("es-MX",{weekday:"short",day:"numeric",month:"short"}).replace(/\./g,""); return s.charAt(0).toUpperCase()+s.slice(1); }
+function render(){
+  const A=state.A, M=A.G.Mineral, T=A.G.Tepetate;
+  const c1=state.recs.filter(x=>x.turno===1).length, c2=state.recs.filter(x=>x.turno===2).length;
+  $("daypick").setAttribute("data-tip",tipH(`Fecha de producción ${dayLabelLong()}`,[
+    [`<i class="sw" style="background:var(--t1)"></i> Turno 1`,`${fmt0(c1)} ciclos`],
+    [`<i class="sw" style="background:var(--t2)"></i> Turno 2`,`${fmt0(c2)} ciclos`],
+    ["Ciclos válidos",fmt0(A.valid.length)],["Excluidos",fmt0(A.exc.length)],
+    ...(state.sinFecha?[["Sin fecha de producción",fmt0(state.sinFecha)]]:[]),
+    ["Grupo de operadores",esc(grpLabel(state.grp))],["Días cargados",state.days.length],["Archivos",esc(state.files.join(", "))]],
+    "Día: fecha de producción (Q). Turno: columna R. No se usan horas."));
+  if(!state.readOnly) $("btn-load").setAttribute("data-tip",tipH(null,null,"Cargar uno o varios Excel de movimiento detallado. Se guardan para todos: quien tenga la página abierta ve los cambios al momento. Si cargas otra vez el mismo día, se actualizan los ciclos por su Id."));
+  $("btn-zip").setAttribute("data-tip",tipH(null,null,`Descargar los PDF y el resumen en un ZIP (Acarreos_${dateTag()}.zip).`));
+  MATS.forEach(renderKpiMat); renderKpiTotal(); renderKpiQuality();
+  renderCmp(); renderQuality(); renderChart(); renderExport(); renderInc(); renderExc(); renderCam();
+}
+function split(a,b){ const t=a+b||1; return `<div class="split"><span style="width:${a/t*100}%;background:var(--t1)"></span><span style="width:${b/t*100}%;background:var(--t2)"></span></div>`; }
+function turnRows(g){ return [
+  [`<i class="sw" style="background:var(--t1)"></i> 1er turno`,`${fmt(g[1].ton)} t · ${pct(g[1].ton,g.T.ton)} %`],["",`${g[1].viajes} viajes · ${g[1].cams.size} camiones`],
+  [`<i class="sw" style="background:var(--t2)"></i> 2do turno`,`${fmt(g[2].ton)} t · ${pct(g[2].ton,g.T.ton)} %`],["",`${g[2].viajes} viajes · ${g[2].cams.size} camiones`]]; }
+function renderKpiMat(m){
+  const g=state.A.G[m]; const el=$("k-"+m);
+  el.innerHTML=`<div class="lbl">${m}</div><div class="val">${fmt(g.T.ton)}<small>t</small></div>${split(g[1].ton,g[2].ton)}`;
+  el.setAttribute("data-tip",tipH(`${m} · ${m==="Mineral"?"pesaje en tolva (AJ)":"carga media (AH)"}`,[...turnRows(g),["Total",`${g.T.viajes} viajes · ${g.T.cams.size} camiones`],["Promedio",g.T.viajes?`${fmt(g.T.ton/g.T.viajes,2)} t/viaje`:"—"]]));
+}
+function renderKpiTotal(){
+  const A=state.A, M=A.G.Mineral, T=A.G.Tepetate; const a=M[1].ton+T[1].ton, b=M[2].ton+T[2].ton;
+  const el=$("k-total"); el.innerHTML=`<div class="lbl">Total</div><div class="val">${fmt(a+b)}<small>t</small></div>${split(a,b)}`;
+  el.setAttribute("data-tip",tipH("Total acarreado",[["Mineral",`${fmt(M.T.ton)} t`],["Tepetate",`${fmt(T.T.ton)} t`],
+    [`<i class="sw" style="background:var(--t1)"></i> 1er turno`,`${fmt(a)} t · ${pct(a,a+b)} %`],[`<i class="sw" style="background:var(--t2)"></i> 2do turno`,`${fmt(b)} t · ${pct(b,a+b)} %`],
+    ["Ciclos válidos",fmt0(A.valid.length)],["Camiones",String(new Set(A.valid.map(r=>r.camion)).size)]]));
+}
+function renderKpiQuality(){
+  const A=state.A, nc=A.inc.filter(x=>x.sev==="crit").length, nw=A.inc.length-nc;
+  const el=$("k-quality");
+  el.innerHTML=`<div class="lbl">Calidad</div><div class="qrow">
+    <div class="q"><div class="val" style="color:${nc?"var(--crit)":"var(--ink)"}">${nc}</div><div class="ql"><i class="dot" style="background:var(--crit)"></i>Críticos</div></div>
+    <div class="q"><div class="val">${nw}</div><div class="ql"><i class="dot" style="background:var(--warn)"></i>Avisos</div></div>
+    <div class="q"><div class="val">${A.exc.length}</div><div class="ql"><i class="dot" style="background:var(--ink-3)"></i>Excluidos</div></div></div>`;
+  el.setAttribute("data-tip",tipH("Calidad de la información",[["Hallazgos críticos",nc],["Avisos",nw],["Ciclos eliminados",A.excT.elim],["Ciclos interrumpidos",A.excT.intr],["Toneladas descontadas",`${fmt(A.excT.ton)} t`]],"Los excluidos no entran a los totales ni a los PDF."));
+}
+function renderCmp(){
+  const A=state.A;
+  const row=(lbl,g1,g2,cls)=>{ const a=g1.ton,b=g2.ton;
+    return `<tr class="${cls||""}"><td>${lbl}</td>
+      <td class="n" data-tip="${tip(`${lbl} · 1er turno`,[["Toneladas",`${fmt(a)} t`],["Viajes",g1.viajes],["Camiones",g1.cams.size]])}">${fmt(a)}</td>
+      <td class="n" data-tip="${tip(`${lbl} · 2do turno`,[["Toneladas",`${fmt(b)} t`],["Viajes",g2.viajes],["Camiones",g2.cams.size]])}">${fmt(b)}</td>
+      <td class="n" data-tip="${tip(`${lbl} · ambos turnos`,[["Toneladas",`${fmt(a+b)} t`],["Viajes",g1.viajes+g2.viajes]])}"><b>${fmt(a+b)}</b></td>
+      <td data-tip="${tip("Reparto",[["1er turno",`${pct(a,a+b)} %`],["2do turno",`${pct(b,a+b)} %`]])}"><div class="bar2"><span style="width:${a/((a+b)||1)*100}%;background:var(--t1)">${pct(a,a+b)} %</span><span style="width:${b/((a+b)||1)*100}%;background:var(--t2)">${pct(b,a+b)} %</span></div></td></tr>`; };
+  const merge=t=>({ton:A.G.Mineral[t].ton+A.G.Tepetate[t].ton,viajes:A.G.Mineral[t].viajes+A.G.Tepetate[t].viajes,cams:new Set([...A.G.Mineral[t].cams,...A.G.Tepetate[t].cams])});
+  $("cmp").innerHTML=`<table class="cmp-t"><thead><tr><th></th><th class="n">1er (t)</th><th class="n">2do (t)</th><th class="n">Total (t)</th><th></th></tr></thead><tbody>
+    ${MATS.map(m=>row(m,A.G[m][1],A.G[m][2])).join("")}${row("Total",merge(1),merge(2),"tot")}</tbody></table>`;
+}
+function renderQuality(){
+  const A=state.A; const by={};
+  A.inc.forEach(x=>{ (by[x.k]=by[x.k]||{k:x.k,sev:x.sev,t:x.regla,items:[]}).items.push(x); });
+  const groups=Object.values(by).sort((a,b)=>(a.sev===b.sev?0:a.sev==="crit"?-1:1)||b.items.length-a.items.length);
+  const open=state.qOpen||(state.qOpen=new Set());
+  let h=groups.map(g=>`<details class="q-grp" data-k="${g.k}" ${open.has(g.k)?"open":""}><summary data-tip="${tip(esc(g.t),null,RULE_DESC[g.k])}"><i class="dot" style="background:var(--${g.sev})"></i><span class="q-t">${esc(g.t)}</span><span class="q-c">${g.items.length}</span><span class="car" aria-hidden="true">▶</span></summary>
+    <div class="q-rows tbl-wrap"><table><thead><tr><th>Camión</th><th>Turno</th><th>Descarga</th><th>Suborigen</th><th>Destino</th><th>Detalle</th><th>Fila / Id</th></tr></thead><tbody>${
+      g.items.map(x=>`<tr><td><b>${esc(x.camion)}</b></td><td>${x.turno||"—"}</td><td class="tab">${x.hora?hhmm(x.hora):"—"}</td><td><b>${esc(x.so||x.orig||"—")}</b></td><td><b>${esc(x.dest||"—")}</b><div class="muted">${esc(x.sd||"—")}</div></td><td>${esc(x.detalle)}${x.ciclo?`<div class="muted">Ciclo ${esc(x.ciclo)}</div>`:""}</td><td class="tab">${x.row?`Fila ${x.row}`:"—"}<div class="muted">${esc(x.id??"")}${x.src?` · ${esc(x.src)}`:""}</div></td></tr>`).join("")}</tbody></table></div></details>`).join("");
+  if(A.exc.length) h+=`<details class="q-grp" data-k="_exc" ${open.has("_exc")?"open":""}><summary data-tip="${tip("Ciclos excluidos",[["Eliminados",A.excT.elim],["Interrumpidos",A.excT.intr],["Toneladas descontadas",`${fmt(A.excT.ton)} t`]],"No entran a los totales ni a los PDF.")}"><i class="dot" style="background:var(--ink-3)"></i><span class="q-t">Eliminados e interrumpidos</span><span class="q-c">${A.exc.length}</span><span class="car" aria-hidden="true">▶</span></summary>
+    <div class="q-rows tbl-wrap"><table><thead><tr><th>Camión</th><th>Turno</th><th>Descarga</th><th>Tipo</th><th class="n">t</th><th>Fila / Id</th></tr></thead><tbody>${
+      [...A.exc].sort((a,b)=>(a.turno||9)-(b.turno||9)||byCam(a.camion,b.camion)||(a.fin||0)-(b.fin||0)).map(r=>`<tr><td><b>${esc(r.camion)}</b></td><td>${r.turno||"—"}</td><td class="tab">${r.fin?hhmm(r.fin):"—"}</td><td>${esc(r.ciclo)} · ${esc(r.material||r.materialRaw)}<div class="muted">${esc(r.subOrigen||r.origen)} → ${esc(r.destino)}${r.subDestino?" · "+esc(r.subDestino):""}</div></td><td class="n">${fmt(r.material?ton(r):0)}</td><td class="tab">${r.row?`Fila ${r.row}`:"—"}<div class="muted">${esc(r.id??"")}</div></td></tr>`).join("")}</tbody></table></div></details>`;
+  $("quality").innerHTML=h?`<div class="q-list">${h}</div>`:`<div class="q-none"><i class="dot" style="background:var(--good)"></i>Sin hallazgos</div>`;
+  $("q-all").hidden=!h; const n=$("quality").querySelectorAll("details.q-grp").length;
+  $("q-all").textContent=open.size>=n&&n?"Plegar todo":"Desplegar todo";
+  $("quality").querySelectorAll("details.q-grp").forEach(d=>d.addEventListener("toggle",()=>{ d.open?open.add(d.dataset.k):open.delete(d.dataset.k); $("q-all").textContent=open.size>=n?"Plegar todo":"Desplegar todo"; }));
+}
+function camData(){
+  const d={};
+  state.A.valid.filter(r=>state.mat==="Ambos"||r.material===state.mat).forEach(r=>{
+    const x=d[r.camion]=d[r.camion]||{cam:r.camion,1:0,2:0,v1:0,v2:0}; x[r.turno]+=ton(r); x["v"+r.turno]++; });
+  return Object.values(d).map(x=>(x.T=x[1]+x[2],x)).sort((a,b)=>b.T-a.T||byCam(a.cam,b.cam));
+}
+function niceStep(max){ const raw=max/5; const p=Math.pow(10,Math.floor(Math.log10(raw||1))); const f=raw/p; return (f<=1?1:f<=2?2:f<=2.5?2.5:f<=5?5:10)*p; }
+function renderChart(){
+  const all=camData(); const TOP=10; const data=state.showAll?all:all.slice(0,TOP);
+  const ba=$("btn-all"); ba.hidden=all.length<=TOP; ba.textContent=state.showAll?`Top ${TOP}`:`Todos (${all.length})`;
+  const ch=$("chart"), tb=$("chart-table");
+  ch.hidden=state.chartTable; tb.hidden=!state.chartTable; $("btn-chart-view").textContent=state.chartTable?"Gráfica":"Tabla";
+  tb.innerHTML=`<div class="tbl-wrap"><table><thead><tr><th>Camión</th><th class="n">1er (t)</th><th class="n">2do (t)</th><th class="n">Total (t)</th><th class="n">Viajes</th></tr></thead><tbody>${
+    data.map(x=>`<tr><td>${esc(x.cam)}</td><td class="n">${fmt(x[1])}</td><td class="n">${fmt(x[2])}</td><td class="n"><b>${fmt(x.T)}</b></td><td class="n">${x.v1+x.v2}</td></tr>`).join("")}</tbody></table></div>`;
+  if(!data.length){ ch.innerHTML=`<div class="empty">Sin ciclos de ${state.mat.toLowerCase()}.</div>`; return; }
+  const W=Math.max(480,Math.round($("chart-wrap").clientWidth)||1000), L=72, R=150, rowH=28, top=22, H=top+data.length*rowH+4;
+  const max=Math.max(...data.map(x=>x.T)); const step=niceStep(max); const xmax=Math.ceil(max/step)*step||1;
+  const sx=v=>L+(W-L-R)*v/xmax; const VX=W-8, SEP=W-70;
+  let s=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Toneladas y viajes por camión">`;
+  for(let v=0;v<=xmax+1e-9;v+=step){ const x=sx(v); s+=`<line class="grid" x1="${x}" x2="${x}" y1="${top-4}" y2="${H-4}"/><text class="ax" x="${x}" y="12" text-anchor="middle">${fmt0(Math.round(v))}</text>`; }
+  s+=`<line class="grid" x1="${SEP}" x2="${SEP}" y1="${top-4}" y2="${H-4}"/><text class="lbl-head" x="${VX}" y="12" text-anchor="end">VIAJES</text>`;
+  data.forEach((x,i)=>{
+    const y=top+i*rowH, bh=16, by=y+(rowH-bh)/2;
+    const t=tip(esc(x.cam),[[`<i class="sw" style="background:var(--t1)"></i> 1er turno`,`${fmt(x[1])} t · ${x.v1} viajes`],[`<i class="sw" style="background:var(--t2)"></i> 2do turno`,`${fmt(x[2])} t · ${x.v2} viajes`],["Total",`${fmt(x.T)} t · ${x.v1+x.v2} viajes`],["Promedio",`${fmt(x.T/((x.v1+x.v2)||1))} t/viaje`]]);
+    s+=`<rect class="hit" data-tip="${t}" x="0" y="${y}" width="${W}" height="${rowH}"/>`;
+    s+=`<text x="${L-10}" y="${y+rowH/2+4}" text-anchor="end" pointer-events="none">${esc(x.cam)}</text>`;
+    const w1=sx(x[1])-L, w2=sx(x.T)-sx(x[1]);
+    if(x[1]>0) s+=`<rect x="${L}" y="${by}" width="${Math.max(w1-(x[2]>0?1:0),1)}" height="${bh}" rx="3" fill="var(--t1)" pointer-events="none"/>`;
+    if(x[2]>0) s+=`<rect x="${L+w1+(x[1]>0?1:0)}" y="${by}" width="${Math.max(w2-(x[1]>0?1:0),1)}" height="${bh}" rx="3" fill="var(--t2)" pointer-events="none"/>`;
+    s+=`<text class="lbl-total" x="${sx(x.T)+8}" y="${y+rowH/2+4}" pointer-events="none">${fmt(x.T,1)}</text>`;
+    s+=`<text class="lbl-trips" x="${VX}" y="${y+rowH/2+4}" text-anchor="end" pointer-events="none">${x.v1+x.v2}</text>`;
+  });
+  ch.innerHTML=s+"</svg>";
+}
+const sevTxt = sev => `<span class="sev"><i class="dot" style="background:var(--${sev})"></i>${sev==="crit"?"Crítico":"Aviso"}</span>`;
+function renderInc(){
+  const A=state.A; $("c-inc").textContent=A.inc.length;
+  $("p-inc").innerHTML=A.inc.length?`<div class="tbl-wrap wide"><table><thead><tr><th></th><th>Hallazgo</th><th>Camión</th><th>Turno</th><th>Descarga</th><th>Detalle</th></tr></thead><tbody>${
+    A.inc.map(x=>`<tr><td>${sevTxt(x.sev)}</td><td data-tip="${tip(null,null,RULE_DESC[x.k])}"><b>${esc(x.regla)}</b></td><td>${esc(x.camion)}</td><td>${x.turno?TLAB[x.turno]:"—"}</td><td class="tab">${x.hora?ddmm(x.hora)+" "+hhmm(x.hora):"—"}</td><td data-tip="${tip(null,[["Material",esc(x.material)],["Id ciclo",esc(x.id??"—")],...(x.row?[["Fila Excel",x.row]]:[])])}">${esc(x.detalle)}</td></tr>`).join("")}</tbody></table></div>`
+    :`<div class="empty">Sin hallazgos.</div>`;
+}
+function renderExc(){
+  const A=state.A, E=A.exc; $("c-exc").textContent=E.length;
+  if(!E.length){ $("p-exc").innerHTML=`<div class="empty">Sin ciclos excluidos.</div>`; return; }
+  const det=[...E].sort((a,b)=>(a.turno||9)-(b.turno||9)||byCam(a.camion,b.camion)||(a.fin||0)-(b.fin||0));
+  $("p-exc").innerHTML=`<div class="tbl-wrap wide"><table><thead><tr><th>Camión</th><th>Turno</th><th>Material</th><th>Tipo</th><th>Descarga</th><th class="n">t</th></tr></thead><tbody>${
+    det.map(r=>`<tr data-tip="${tip(null,[["Origen",esc(r.origen)],["Destino",esc(r.destino)],["Id ciclo",esc(r.id??"—")]])}"><td>${esc(r.camion)}</td><td>${r.turno?TLAB[r.turno]:"—"}</td><td>${esc(r.material||r.materialRaw)}</td><td>${esc(r.ciclo)}</td><td class="tab">${r.fin?ddmm(r.fin)+" "+hhmm(r.fin):"—"}</td><td class="n">${fmt(r.material?ton(r):0)}</td></tr>`).join("")}
+    <tr class="tot"><td colspan="5">Total</td><td class="n">${fmt(A.excT.ton)}</td></tr></tbody></table></div>`;
+}
+function renderCam(){
+  const A=state.A; const d={};
+  A.valid.forEach(r=>{ const x=d[r.camion]=d[r.camion]||{cam:r.camion,M1:0,M2:0,T1:0,T2:0,v:0}; x[(r.material==="Mineral"?"M":"T")+r.turno]+=ton(r); x.v++; });
+  const L=Object.values(d).sort((a,b)=>byCam(a.cam,b.cam)); $("c-cam").textContent=L.length;
+  const S=k=>L.reduce((s,x)=>s+x[k],0);
+  $("p-cam").innerHTML=`<div class="tbl-wrap wide"><table><thead><tr><th>Camión</th><th class="n">Min 1er</th><th class="n">Min 2do</th><th class="n">Tep 1er</th><th class="n">Tep 2do</th><th class="n">Total (t)</th><th class="n">Viajes</th></tr></thead><tbody>${
+    L.map(x=>`<tr><td>${esc(x.cam)}</td><td class="n">${fmt(x.M1)}</td><td class="n">${fmt(x.M2)}</td><td class="n">${fmt(x.T1)}</td><td class="n">${fmt(x.T2)}</td><td class="n"><b>${fmt(x.M1+x.M2+x.T1+x.T2)}</b></td><td class="n">${x.v}</td></tr>`).join("")}
+    <tr class="tot"><td>Total</td><td class="n">${fmt(S("M1"))}</td><td class="n">${fmt(S("M2"))}</td><td class="n">${fmt(S("T1"))}</td><td class="n">${fmt(S("T2"))}</td><td class="n">${fmt(S("M1")+S("M2")+S("T1")+S("T2"))}</td><td class="n">${S("v")}</td></tr></tbody></table></div>`;
+}
+
+/* ---------- PDF ---------- */
+function dateTag(){
+  const m=(state.periodo||"").match(/(\d{2})\/(\d{2})\/(\d{4})/); if(m) return `${m[1]}-${m[2]}-${m[3]}`;
+  const f=state.A.valid.find(r=>r.fin); if(f){const d=new Date(f.fin); return `${pad(d.getDate())}-${pad(d.getMonth()+1)}-${d.getFullYear()}`;}
+  return "sin-fecha";
+}
+const pdfName = (m,t) => `${m}_${t===1?"1er":"2do"}_turno_${dateTag()}${grpSuffix()}.pdf`;
+const P = s => String(s==null?"":s).replace(/[\u2014\u2013]/g,"-").replace(/[\u201c\u201d]/g,'"').replace(/[\u2018\u2019]/g,"'");
+const AZUL=[31,58,95], GRIS=[238,241,245], SUBC=[214,222,232], ALERTA=[253,226,225];
+function pdfFrame(doc,label){
+  const n=doc.internal.getNumberOfPages(), W=doc.internal.pageSize.getWidth(), Hh=doc.internal.pageSize.getHeight();
+  for(let i=1;i<=n;i++){ doc.setPage(i); doc.setFont("helvetica","normal"); doc.setFontSize(7); doc.setTextColor(130);
+    doc.text(P(`COMINVI · ${label}`),40,Hh-24); doc.text(`Página ${i} de ${n}`,W-40,Hh-24,{align:"right"}); }
+}
+function pdfHeader(doc,title,lines){
+  doc.setFont("helvetica","bold"); doc.setFontSize(16); doc.setTextColor(...AZUL); doc.text(P(title),40,48);
+  doc.setFont("helvetica","normal"); doc.setFontSize(8.5); doc.setTextColor(70);
+  lines.forEach((l,i)=>doc.text(P(l),40,64+i*12)); return 64+lines.length*12+4;
+}
+function buildPdf(m,t){
+  const {jsPDF}=window.jspdf; const doc=new jsPDF({unit:"pt",format:"letter"});
+  const mineral=m==="Mineral"; const L=state.A.valid.filter(r=>r.material===m&&r.turno===t).sort((a,b)=>byCam(a.camion,b.camion)||(a.fin||0)-(b.fin||0));
+  const tot=L.reduce((s,r)=>s+ton(r),0); const cams=[...new Set(L.map(r=>r.camion))];
+  const y=pdfHeader(doc,`Acarreo de ${m} - Turno ${t}`,[`Fecha de producción ${dayLabelLong()}  |  Turno ${t}${grpTxt()}  |  Fuente: ${state.file}`,`${L.length} viajes  |  ${cams.length} camiones  |  ${fmt(tot)} t de ${m.toLowerCase()}  |  Ordenado por camión`]);
+  const body=[], kind=[]; let zebra=0;
+  for(const c of cams){
+    const G=L.filter(r=>r.camion===c);
+    G.forEach(r=>{ zebra++; body.push([c,`Turno ${t}`,m,r.origen,r.destino,fmt(ton(r))]); kind.push(ton(r)===0?"zero":zebra%2===0?"alt":""); });
+    body.push([{content:`Subtotal ${c}`,colSpan:2},G.length===1?"1 viaje":`${G.length} viajes`,"","",fmt(G.reduce((s,r)=>s+ton(r),0))]); kind.push("sub");
+  }
+  body.push([{content:"TOTAL GENERAL",colSpan:2},`${L.length} viajes`,"","",fmt(tot)]); kind.push("tot");
+  doc.autoTable({startY:y,head:[["Camión","Turno","Material","Origen","Destino",mineral?"Pesaje en Tolva (t)":"Carga média (t)"]],body,
+    margin:{left:34,right:34,bottom:44},theme:"plain",
+    styles:{font:"helvetica",fontSize:8,cellPadding:{top:3,bottom:3,left:5,right:5},lineColor:[201,209,219],lineWidth:{bottom:0.25},textColor:[25,25,25]},
+    headStyles:{fillColor:AZUL,textColor:255,fontStyle:"bold"},
+    columnStyles:{0:{cellWidth:90},1:{cellWidth:68},2:{cellWidth:74},3:{cellWidth:102},4:{cellWidth:108},5:{halign:"right"}},
+    didParseCell:d=>{ d.cell.text=d.cell.text.map(P); if(d.section!=="body") return; const k=kind[d.row.index];
+      if(k==="alt") d.cell.styles.fillColor=GRIS; if(k==="zero") d.cell.styles.fillColor=ALERTA;
+      if(k==="sub"){d.cell.styles.fillColor=SUBC; d.cell.styles.fontStyle="bold";}
+      if(k==="tot"){d.cell.styles.fillColor=AZUL; d.cell.styles.textColor=255; d.cell.styles.fontStyle="bold";}
+      if(d.column.index===5) d.cell.styles.halign="right"; }});
+  const zeros=L.filter(r=>ton(r)===0);
+  if(zeros.length){ doc.setFontSize(7.5); doc.setTextColor(85); const txt=doc.splitTextToSize(P("Filas en rojo: registros con 0 t en la base original: "+zeros.map(r=>`${r.camion} ${hhmm(r.fin)}`).join(", ")+"."),530); doc.text(txt,40,doc.lastAutoTable.finalY+14); }
+  pdfFrame(doc,`${m} · Turno ${t}`);
+  return {name:pdfName(m,t), blob:doc.output("blob"), n:L.length, tot};
+}
+function buildResumen(){
+  const {jsPDF}=window.jspdf; const doc=new jsPDF({unit:"pt",format:"letter"}); const A=state.A;
+  let y=pdfHeader(doc,"Resumen de acarreos",[`Fecha de producción ${dayLabelLong()}${grpTxt()}  |  Fuente: ${state.file}`,"Mineral: pesaje en tolva (AJ). Tepetate: carga media (AH). Sin ciclos eliminados ni interrumpidos."]);
+  const base={margin:{left:34,right:34,bottom:44},theme:"plain",styles:{font:"helvetica",fontSize:8.5,cellPadding:4,lineColor:[201,209,219],lineWidth:{bottom:0.25},textColor:[25,25,25]},headStyles:{fillColor:AZUL,textColor:255,fontStyle:"bold"}};
+  const rows=[]; MATS.forEach(m=>{[1,2,"T"].forEach(t=>{const g=A.G[m][t]; rows.push([m,t==="T"?"Ambos turnos":TLAB[t],String(g.viajes),String(g.cams.size),fmt(g.ton)]);});});
+  doc.autoTable({...base,startY:y,head:[["Material","Turno","Viajes","Camiones","Toneladas"]],body:rows,columnStyles:{2:{halign:"right"},3:{halign:"right"},4:{halign:"right"}},
+    didParseCell:d=>{ d.cell.text=d.cell.text.map(P); if(d.section==="body"&&d.row.raw[1]==="Ambos turnos"){d.cell.styles.fillColor=SUBC;d.cell.styles.fontStyle="bold";} if(d.section==="head"&&d.column.index>1) d.cell.styles.halign="right"; }});
+  y=doc.lastAutoTable.finalY+22; doc.setFont("helvetica","bold"); doc.setFontSize(11); doc.setTextColor(...AZUL);
+  doc.text(P(`Ciclos excluidos: ${A.exc.length} (${A.excT.elim} eliminados, ${A.excT.intr} interrumpidos) · ${fmt(A.excT.ton)} t descontadas`),40,y);
+  if(A.exc.length) doc.autoTable({...base,startY:y+8,head:[["Camión","Turno","Material","Tipo de ciclo","Descarga","Toneladas"]],
+    body:A.exc.map(r=>[r.camion,r.turno?TLAB[r.turno]:"—",r.material||String(r.materialRaw||"—"),r.ciclo,r.fin?ddmm(r.fin)+" "+hhmm(r.fin):"—",fmt(r.material?ton(r):0)]),columnStyles:{5:{halign:"right"}},didParseCell:d=>{d.cell.text=d.cell.text.map(P);}});
+  y=(A.exc.length?doc.lastAutoTable.finalY:y)+22; if(y>700){doc.addPage(); y=50;}
+  doc.setFont("helvetica","bold"); doc.setFontSize(11); doc.setTextColor(...AZUL);
+  const nc=A.inc.filter(x=>x.sev==="crit").length; doc.text(`Incongruencias: ${A.inc.length} (${nc} críticas, ${A.inc.length-nc} avisos)`,40,y);
+  if(A.inc.length) doc.autoTable({...base,startY:y+8,head:[["Severidad","Hallazgo","Camión","Turno","Detalle"]],
+    body:A.inc.map(x=>[x.sev==="crit"?"Crítica":"Aviso",x.regla,x.camion,x.turno?TLAB[x.turno]:"—",x.detalle]),
+    columnStyles:{0:{cellWidth:52},1:{cellWidth:120},2:{cellWidth:56},3:{cellWidth:58}},
+    didParseCell:d=>{ d.cell.text=d.cell.text.map(P); if(d.section==="body"&&d.column.index===0) d.cell.styles.fillColor=d.cell.raw==="Crítica"?ALERTA:[253,241,212]; }});
+  pdfFrame(doc,"Resumen de acarreos");
+  return {name:`Resumen_acarreos_${dateTag()}${grpSuffix()}.pdf`, blob:doc.output("blob")};
+}
+
+/* ---------- export UI ---------- */
+function note(msg,ok){ const n=$("exp-note"); n.textContent=msg||""; n.classList.toggle("ok",!!ok); if(ok) setTimeout(()=>{ if(n.textContent===msg) n.textContent=""; },4000); }
+async function save(name,blob){
+  try{ const url=URL.createObjectURL(blob); const a=document.createElement("a"); a.href=url; a.download=name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),4000); note(`✓ ${name}`,true); }
+  catch(e){ note(`No se pudo descargar ${name}.`); }
+}
+function renderExport(){
+  const A=state.A; const items=[];
+  MATS.forEach(m=>TURNOS.forEach(t=>{const g=A.G[m][t]; items.push({m,t,label:`${m} ${t===1?"1er":"2do"}`,tip:tip(`${m} · ${TLAB[t]}`,[["Viajes",g.viajes],["Camiones",g.cams.size],["Toneladas",`${fmt(g.ton)} t`]],esc(pdfName(m,t))),off:!g.viajes});}));
+  $("exp-list").innerHTML=items.map(x=>`<button class="dl" type="button" data-m="${x.m}" data-t="${x.t}" data-tip="${x.tip}" ${x.off?"disabled":""}><span>${x.label}</span><span class="ico">PDF</span></button>`).join("")
+    +`<button class="dl" type="button" data-res="1" data-tip="${tip("Resumen del día",null,`Totales por turno, ciclos excluidos y hallazgos.<br>${esc(`Resumen_acarreos_${dateTag()}.pdf`)}`)}"><span>Resumen</span><span class="ico">PDF</span></button>`;
+  $("exp-list").querySelectorAll("button.dl").forEach(b=>b.addEventListener("click",async()=>{
+    b.disabled=true; try{ const f=b.dataset.res?buildResumen():buildPdf(b.dataset.m,+b.dataset.t); await save(f.name,f.blob);} catch(e){ note("No se pudo generar el PDF: "+e.message);} b.disabled=false; }));
+}
+$("btn-zip").addEventListener("click",async()=>{
+  const b=$("btn-zip"); b.disabled=true;
+  try{ const z=new JSZip(); MATS.forEach(m=>TURNOS.forEach(t=>{ if(state.A.G[m][t].viajes){const f=buildPdf(m,t); z.file(f.name,f.blob);} }));
+    const r=buildResumen(); z.file(r.name,r.blob);
+    const blob=await z.generateAsync({type:"blob"}); await save(`Acarreos_${dateTag()}${grpSuffix()}.zip`,blob); }
+  catch(e){ note("No se pudo armar el ZIP: "+e.message); }
+  b.disabled=false;
+});
+
+/* ---------- loading (shared, live) ---------- */
+let docsMap={}, writing=false;
+function rebuild(){
+  const sets=Object.values(docsMap).map(d=>({file:(d.archivos||[]).join(", "),recs:(d.rows||[]).map(fromRow)}));
+  load(sets);
+}
+function load(sets){
+  const all=[], seen=new Set(), files=new Set();
+  for(const d of sets){ for(const r of d.recs){ if(r.src) files.add(r.src); if(r.id!=null&&r.id!==""){ const k=String(r.id); if(seen.has(k)) continue; seen.add(k);} assignShift(r); all.push(r);} }
+  state.all=all; state.files=[...files]; state.sinFecha=all.filter(r=>!r.dia).length; const cnt={}; all.forEach(r=>{ if(r.dia) cnt[r.dia]=(cnt[r.dia]||0)+1; });
+  state.days=Object.keys(cnt).sort(); state.dayCnt=cnt;
+  if(!state.days.length){ document.body.classList.add("nodata"); $("empty-t").textContent="Aún no hay datos cargados"; $("empty-s").textContent="Usa “Cargar” para subir el Excel de movimiento detallado. Todos los que tengan esta página abierta lo verán al momento."; return; }
+  document.body.classList.remove("nodata");
+  const grps=[...new Set(all.map(r=>r.grupo).filter(Boolean))].sort();
+  if(!state.grp||(state.grp!=="Todos"&&!grps.includes(state.grp))) state.grp="Todos";
+  $("seg-grp").innerHTML=["Todos",...grps].map(g=>`<button type="button" data-v="${esc(g)}" aria-pressed="${g===state.grp}" data-tip="${tip(esc(grpLabel(g)),[["Ciclos cargados",fmt0(g==="Todos"?all.length:all.filter(r=>r.grupo===g).length)]],g==="Todos"?"Todos los grupos de operadores.":"Solo registros de este grupo de operadores (columna V).")}">${esc(grpLabel(g))}</button>`).join("");
+  $("seg-grp").hidden=grps.length<2;
+  $("seg-grp").querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>{ state.grp=b.dataset.v; $("seg-grp").querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x===b?"true":"false")); selectDay(state.day); }));
+  let day=state.pendingDay&&cnt[state.pendingDay]?state.pendingDay:(state.day&&cnt[state.day]?state.day:null);
+  if(state.pendingDay&&cnt[state.pendingDay]) state.pendingDay=null;
+  if(!day){ const max=Math.max(...Object.values(cnt)); day=[...state.days].reverse().find(k=>cnt[k]>=max*0.5); }
+  $("day").innerHTML=state.days.map(k=>`<option value="${k}">${dayShort(k)}</option>`).join("");
+  selectDay(day);
+}
+function selectDay(k){
+  state.day=k; state.recs=state.all.filter(r=>r.dia===k&&(state.grp==="Todos"||r.grupo===state.grp));
+  state.periodo=`Fecha de producción ${ddmmyyyy(kdate(k))}`;
+  state.file=[...new Set(state.recs.map(r=>r.src).filter(Boolean))].join(", ")||state.files.join(", "); state.totalRows=state.recs.length; state.A=analyze(state.recs);
+  $("day").value=k; const i=state.days.indexOf(k); $("d-prev").disabled=i<=0; $("d-next").disabled=i>=state.days.length-1;
+  hcHide(); render();
+}
+function setLive(on,txt,tipTxt){ const l=$("live"); l.classList.toggle("on",!!on); $("live-t").textContent=txt; l.setAttribute("data-tip",tipH(null,null,tipTxt)); }
+function liveInfo(){
+  const docs=Object.values(docsMap); const last=docs.map(d=>d.actualizado||"").sort().pop();
+  const t=last?new Date(last):null;
+  return {txt: t&&!isNaN(t)?`En vivo · ${dayShort(dkey(t))} ${hhmm(t.getTime())}`:"En vivo", tip:`Los datos son compartidos: cuando alguien carga un Excel, todos los que tienen la página abierta ven el cambio al momento.${t&&!isNaN(t)?`<br>Última carga: ${ddmmyyyy(t)} ${hhmm(t.getTime())}`:""}<br>${docs.length} días guardados.`};
+}
+let SB=null, SESSION=null, started=false;
+async function initShared(){
+  const cfg=window.ACARREO_CONFIG||{};
+  if(!cfg.supabaseUrl||!cfg.supabaseAnonKey||!window.supabase){ setLive(false,"Solo esta vista","No hay base compartida configurada (config.js). Lo que cargues aquí solo lo verás tú."); load([]); return; }
+  SB=window.supabase.createClient(cfg.supabaseUrl,cfg.supabaseAnonKey);
+  const {data}=await SB.auth.getSession(); SESSION=data.session;
+  SB.auth.onAuthStateChange((ev,s)=>{ SESSION=s; if(s&&!started) startShared(); if(!s&&started) location.reload(); });
+  if(SESSION) startShared(); else showLogin();
+}
+function showLogin(){
+  document.body.classList.add("nodata"); setLive(false,"Sin sesión","Inicia sesión con tu correo para ver y cargar los acarreos.");
+  $("btn-load").disabled=true;
+  $("empty-t").textContent="Inicia sesión para ver los acarreos";
+  $("empty-s").innerHTML=`<form class="login" id="login-f"><input type="email" id="login-mail" required placeholder="nombre@cominvi.com" autocomplete="email"><button class="btn btn-primary" type="submit">Enviar liga de acceso</button></form><div class="login-msg" id="login-msg">Te llega un correo con una liga; al abrirla entras directo.</div>`;
+  $("login-f").addEventListener("submit",async e=>{ e.preventDefault(); const mail=$("login-mail").value.trim(); $("login-msg").textContent="Enviando…";
+    const {error}=await SB.auth.signInWithOtp({email:mail,options:{emailRedirectTo:location.origin+location.pathname}});
+    $("login-msg").textContent=error?`No se pudo enviar: ${error.message}`:`Listo. Revisa ${mail} y abre la liga desde este mismo navegador.`; });
+}
+async function fetchDay(k){ const {data,error}=await SB.from("dias").select("fecha,rows,archivos,actualizado,n").eq("fecha",k).maybeSingle(); if(error) throw error; if(data) docsMap[k]=data; else delete docsMap[k]; }
+async function startShared(){
+  started=true; $("btn-load").disabled=false;
+  const out=document.createElement("button"); out.className="btn btn-out"; out.type="button"; out.textContent="Salir";
+  out.setAttribute("data-tip",tipH(null,null,`Sesión: ${esc(SESSION&&SESSION.user&&SESSION.user.email||"")}`)); out.addEventListener("click",()=>SB.auth.signOut());
+  $("btn-load").after(out);
+  try{
+    const {data,error}=await SB.from("dias").select("fecha,rows,archivos,actualizado,n"); if(error) throw error;
+    docsMap={}; (data||[]).forEach(d=>docsMap[d.fecha]=d); rebuild(); const li=liveInfo(); setLive(true,li.txt,li.tip);
+  }catch(e){ setLive(false,"Sin acceso","No se pudo leer la base compartida."); setStatus("No pude leer la base compartida: "+(e.message||e)+". Revisa que tu correo tenga acceso.",true); load([]); return; }
+  SB.channel("dias-live").on("postgres_changes",{event:"*",schema:"public",table:"dias"},async p=>{
+    const k=(p.new&&p.new.fecha)||(p.old&&p.old.fecha); if(!k) return;
+    try{ await fetchDay(k); }catch(e){ return; }
+    rebuild(); const li=liveInfo(); setLive(true,li.txt,li.tip);
+    if(!writing){ const l=$("live"); l.classList.add("flash"); setTimeout(()=>l.classList.remove("flash"),2500); }
+  }).subscribe();
+}
+async function handleFiles(list){
+  const fs=[...(list||[])]; if(!fs.length) return;
+  const bad=fs.filter(f=>!/\.xlsx?$/i.test(f.name)); if(bad.length){ setStatus(`"${bad[0].name}" no es un Excel (.xlsx).`,true); return; }
+  const sets=[];
+  for(const f of fs){ try{ sets.push(parseWorkbook(new Uint8Array(await f.arrayBuffer()),f.name)); } catch(e){ setStatus(`No pude leer ${f.name}: ${e.message}`,true); return; } }
+  if(!SB){ load(sets); return; }
+  if(!SESSION){ setStatus("Inicia sesión para cargar archivos.",true); return; }
+  const byDay={}; let sinF=0;
+  for(const s of sets) for(const r of s.recs){ assignShift(r); if(!r.dia){ sinF++; continue; } (byDay[r.dia]=byDay[r.dia]||{rows:[],arch:new Set()}).rows.push(toRow(r)); byDay[r.dia].arch.add(s.file); }
+  const keys=Object.keys(byDay).sort(); if(!keys.length){ setStatus("Los archivos no tienen fecha de producción (columna Q).",true); return; }
+  const lb=$("btn-load"); lb.disabled=true; lb.textContent="Guardando…"; writing=true;
+  try{
+    for(const k of keys){
+      const prev=docsMap[k]||{}; const merged=new Map();
+      (prev.rows||[]).forEach(a=>merged.set(a[12]!=null?"i"+a[12]:"x"+Math.random(),a));
+      byDay[k].rows.forEach(a=>merged.set(a[12]!=null?"i"+a[12]:"x"+Math.random(),a));
+      const doc={fecha:k,rows:[...merged.values()],archivos:[...new Set([...(prev.archivos||[]),...byDay[k].arch])],actualizado:new Date().toISOString(),n:merged.size};
+      const {error}=await SB.from("dias").upsert(doc); if(error) throw error;
+      docsMap[k]=doc;
+    }
+    state.pendingDay=keys[keys.length-1]; rebuild(); const li=liveInfo(); setLive(true,li.txt,li.tip);
+    setStatus(sinF?`${sinF} filas sin fecha de producción no se guardaron.`:"",!!sinF);
+  }catch(e){
+    const c=e&&e.code;
+    setStatus(c==="42501"?"Tu correo no tiene permiso para cargar datos.":`No se pudo guardar la carga (${(e&&e.message)||c||"error"}). Intenta de nuevo.`,true);
+  }finally{ writing=false; lb.disabled=false; lb.textContent="Cargar"; }
+}
+$("q-all").addEventListener("click",()=>{ const ds=[...$("quality").querySelectorAll("details.q-grp")]; const openAll=!ds.every(d=>d.open); ds.forEach(d=>d.open=openAll); });
+$("day").addEventListener("change",e=>selectDay(e.target.value));
+$("d-prev").addEventListener("click",()=>{ const i=state.days.indexOf(state.day); if(i>0) selectDay(state.days[i-1]); });
+$("d-next").addEventListener("click",()=>{ const i=state.days.indexOf(state.day); if(i<state.days.length-1) selectDay(state.days[i+1]); });
+$("btn-load").addEventListener("click",()=>$("file-in").click());
+$("file-in").addEventListener("change",e=>{ handleFiles(e.target.files); e.target.value=""; });
+["dragenter","dragover"].forEach(ev=>document.addEventListener(ev,e=>{e.preventDefault(); document.body.classList.add("dropping");}));
+["dragleave","drop"].forEach(ev=>document.addEventListener(ev,e=>{e.preventDefault(); if(ev==="drop"||!e.relatedTarget) document.body.classList.remove("dropping");}));
+document.addEventListener("drop",e=>{ if(e.dataTransfer) handleFiles(e.dataTransfer.files); });
+
+$("seg-mat").querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>{
+  state.mat=b.dataset.v; $("seg-mat").querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x===b?"true":"false")); renderChart(); }));
+$("btn-chart-view").addEventListener("click",()=>{ state.chartTable=!state.chartTable; renderChart(); });
+$("btn-all").addEventListener("click",()=>{ state.showAll=!state.showAll; renderChart(); });
+const tabs=[["tab-inc","p-inc"],["tab-exc","p-exc"],["tab-cam","p-cam"]];
+const selTab=t=>tabs.forEach(([t2,p2])=>{ $(t2).setAttribute("aria-selected",t2===t?"true":"false"); $(p2).hidden=t2!==t; });
+tabs.forEach(([t])=>$(t).addEventListener("click",()=>selTab(t)));
+
+window.__acarreos={parseWorkbook,analyze,buildPdf,buildResumen,state};
+initShared();
+})();
+
+</script>
+
+</body></html>
