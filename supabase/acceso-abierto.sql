@@ -2,6 +2,9 @@
 drop policy if exists "leer_cominvi" on public.dias;
 drop policy if exists "insertar_cominvi" on public.dias;
 drop policy if exists "actualizar_cominvi" on public.dias;
+drop policy if exists "leer_todos" on public.dias;
+drop policy if exists "insertar_todos" on public.dias;
+drop policy if exists "actualizar_todos" on public.dias;
 
 create policy "leer_todos" on public.dias
   for select to anon, authenticated using (true);
