@@ -192,6 +192,8 @@ details.detail[open]>summary .caret{transform:rotate(90deg)}
 .q-rows td{padding:7px 8px;vertical-align:top}
 .q-rows th{padding:6px 8px}
 .q-rows .muted{color:var(--ink-3);font-size:11.5px}
+.q-rows tr.over td{background:#fbe3e3;color:var(--crit)}
+.q-rows tr.over td b,.q-rows tr.over .muted{color:var(--crit)}
 .empty-state{padding:40px 24px;text-align:center;color:var(--ink-2);display:grid;gap:10px;justify-items:center}
 .empty-state b{color:var(--ink);font-size:16px}
 body.nodata main>:not(#empty){display:none}
@@ -413,7 +415,7 @@ function fromRow(a){ return {turnoRaw:a[0],turno:turnoN(a[0]),camion:a[1]||"",or
 /* ---------- analysis ---------- */
 const ton = r => r.material==="Mineral" ? (r.pesaje||0) : (r.carga||0);
 function analyze(recs){
-  const inc=[]; const add=(k,r,detalle)=>inc.push({k,sev:RULES[k].sev,regla:RULES[k].t,camion:r.camion||"—",turno:r.turno,material:r.material||String(r.materialRaw||"—"),hora:r.fin,detalle,id:r.id,row:r.row,orig:r.origen,dest:r.destino,so:r.subOrigen,sd:r.subDestino,src:r.src,ciclo:r.ciclo,oper:r.operador});
+  const inc=[]; const add=(k,r,detalle)=>inc.push({k,sev:RULES[k].sev,regla:RULES[k].t,camion:r.camion||"—",turno:r.turno,material:r.material||String(r.materialRaw||"—"),hora:r.fin,detalle,id:r.id,row:r.row,orig:r.origen,dest:r.destino,so:r.subOrigen,sd:r.subDestino,src:r.src,ciclo:r.ciclo,oper:r.operador,q:r.pesaje>0&&r.carga>0?r.pesaje/r.carga:null});
   const exc=[], valid=[];
   for(const r of recs){
     if(EXCLUIR.includes(norm(r.ciclo))){ exc.push(r); continue; }
@@ -464,7 +466,7 @@ const RULE_DESC = {
   traslape:"Según la hora de descarga y el tiempo de ciclo, el camión empezó antes de terminar el ciclo anterior.",
   duplicado:"El camión cierra dos ciclos con menos de 3 min de diferencia.",
   noReconocida:"Fila sin fecha de producción, turno, camión o material. No entra a ningún reporte.",
-  atipico:"Pesaje en tolva menor al 70 % o mayor al 130 % de la carga media nominal.",
+  atipico:"Pesaje en tolva menor al 70 % o mayor al 130 % de la carga media nominal. En rojo: más del 150 %.",
   sinCargaMin:"Mineral con pesaje pero sin carga media capturada.",
   tepPesaje:"Tepetate con pesaje en tolva; no debería pasar por báscula.",
   cicloLargo:"Tiempo de ciclo mayor a 300 min.",
@@ -562,7 +564,7 @@ function renderQuality(){
   const open=state.qOpen||(state.qOpen=new Set());
   let h=groups.map(g=>`<details class="q-grp" data-k="${g.k}" ${open.has(g.k)?"open":""}><summary data-tip="${tip(esc(g.t),null,RULE_DESC[g.k])}"><i class="dot" style="background:var(--${g.sev})"></i><span class="q-t">${esc(g.t)}</span><span class="q-c">${g.items.length}</span><span class="car" aria-hidden="true">▶</span></summary>
     <div class="q-rows tbl-wrap"><table><thead><tr><th>Camión</th><th>Turno</th><th>Descarga</th><th>Suborigen</th><th>Destino</th><th>Detalle</th><th>${g.k==="atipico"?"Operador":"Fila / Id"}</th></tr></thead><tbody>${
-      g.items.map(x=>`<tr><td><b>${esc(x.camion)}</b></td><td>${x.turno||"—"}</td><td class="tab">${x.hora?hhmm(x.hora):"—"}</td><td><b>${esc(x.so||x.orig||"—")}</b></td><td><b>${esc(x.dest||"—")}</b><div class="muted">${esc(x.sd||"—")}</div></td><td>${esc(x.detalle)}${x.ciclo?`<div class="muted">Ciclo ${esc(x.ciclo)}</div>`:""}</td>${g.k==="atipico"?`<td><b>${esc(x.oper||"—")}</b></td>`:`<td class="tab">${x.row?`Fila ${x.row}`:"—"}<div class="muted">${esc(x.id??"")}${x.src?` · ${esc(x.src)}`:""}</div></td>`}</tr>`).join("")}</tbody></table></div></details>`).join("");
+      g.items.map(x=>`<tr${g.k==="atipico"&&x.q>1.5?` class="over" data-tip="${tip(null,null,"Más del 150 % de la carga nominal.")}"`:""}><td><b>${esc(x.camion)}</b></td><td>${x.turno||"—"}</td><td class="tab">${x.hora?hhmm(x.hora):"—"}</td><td><b>${esc(x.so||x.orig||"—")}</b></td><td><b>${esc(x.dest||"—")}</b><div class="muted">${esc(x.sd||"—")}</div></td><td>${esc(x.detalle)}${x.ciclo?`<div class="muted">Ciclo ${esc(x.ciclo)}</div>`:""}</td>${g.k==="atipico"?`<td><b>${esc(x.oper||"—")}</b></td>`:`<td class="tab">${x.row?`Fila ${x.row}`:"—"}<div class="muted">${esc(x.id??"")}${x.src?` · ${esc(x.src)}`:""}</div></td>`}</tr>`).join("")}</tbody></table></div></details>`).join("");
   if(A.exc.length) h+=`<details class="q-grp" data-k="_exc" ${open.has("_exc")?"open":""}><summary data-tip="${tip("Ciclos excluidos",[["Eliminados",A.excT.elim],["Interrumpidos",A.excT.intr],["Toneladas descontadas",`${fmt(A.excT.ton)} t`]],"No entran a los totales ni a los PDF.")}"><i class="dot" style="background:var(--ink-3)"></i><span class="q-t">Eliminados e interrumpidos</span><span class="q-c">${A.exc.length}</span><span class="car" aria-hidden="true">▶</span></summary>
     <div class="q-rows tbl-wrap"><table><thead><tr><th>Camión</th><th>Turno</th><th>Descarga</th><th>Tipo</th><th class="n">t</th><th>Fila / Id</th></tr></thead><tbody>${
       [...A.exc].sort((a,b)=>(a.turno||9)-(b.turno||9)||byCam(a.camion,b.camion)||(a.fin||0)-(b.fin||0)).map(r=>`<tr><td><b>${esc(r.camion)}</b></td><td>${r.turno||"—"}</td><td class="tab">${r.fin?hhmm(r.fin):"—"}</td><td>${esc(r.ciclo)} · ${esc(r.material||r.materialRaw)}<div class="muted">${esc(r.subOrigen||r.origen)} → ${esc(r.destino)}${r.subDestino?" · "+esc(r.subDestino):""}</div></td><td class="n">${fmt(r.material?ton(r):0)}</td><td class="tab">${r.row?`Fila ${r.row}`:"—"}<div class="muted">${esc(r.id??"")}</div></td></tr>`).join("")}</tbody></table></div></details>`;
