@@ -14,3 +14,7 @@ create policy "insertar_todos" on public.dias
 
 create policy "actualizar_todos" on public.dias
   for update to anon, authenticated using (true) with check (true);
+
+-- Permisos de la tabla para la página (sin esto Supabase responde "permission denied")
+grant usage on schema public to anon, authenticated;
+grant select, insert, update on public.dias to anon, authenticated;
